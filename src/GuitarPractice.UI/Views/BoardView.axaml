@@ -42,6 +42,21 @@
       <Setter Property="BorderBrush" Value="#99E53935" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
+    <!-- The timer's buttons: beside the time when the card is wide enough; a row of their own (and wrapping) when not.
+         Placed by styles, not attributes, so the query can move them (a local value would win over any style). -->
+    <Style Selector="WrapPanel.timerButtons">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.RowSpan" Value="3" />
+    </Style>
+    <ContainerQuery Name="timerCard" Query="max-width:949">
+      <Style Selector="WrapPanel.timerButtons">
+        <Setter Property="Grid.Row" Value="3" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.RowSpan" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="3" />
+        <Setter Property="Margin" Value="0,12,0,0" />
+      </Style>
+    </ContainerQuery>
   </UserControl.Styles>
 
   <Panel>
@@ -260,8 +275,10 @@
       <!-- Session runner + week -->
       <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto,*">
 
-        <Border Grid.Row="0" Margin="16,16,16,4" Padding="16" CornerRadius="10" Background="#14808080">
-          <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+        <!-- Narrower than the buttons need (a window under ~1400 px): the buttons go on a row of their own and wrap. -->
+        <Border Grid.Row="0" Margin="16,16,16,4" Padding="16" CornerRadius="10" Background="#14808080"
+                Container.Name="timerCard" Container.Sizing="Width">
+          <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
             <TextBlock Text="{Binding TimerTitle}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
             <TextBlock Grid.Row="1" Classes="caption" Text="{Binding TimerSubtitle}" TextWrapping="Wrap" />
             <ProgressBar Grid.Row="2" Minimum="0" Maximum="1" Value="{Binding TimerProgress}"
@@ -274,7 +291,7 @@
                          IsVisible="{Binding HasSelection}" />
             </StackPanel>
 
-            <StackPanel Grid.Column="2" Grid.RowSpan="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <WrapPanel Classes="timerButtons" ItemSpacing="8" LineSpacing="8" VerticalAlignment="Center">
               <Button Classes="accent" MinWidth="84" Content="{Binding StartLabel}" Command="{Binding StartCommand}" />
               <Button Content="Pause" Command="{Binding PauseCommand}" />
               <Button Content="Stop" Command="{Binding StopCommand}"
@@ -289,12 +306,12 @@
                       ToolTip.Tip="Open the Recorder for this item (Ctrl+Shift+R): new takes are attached to it and this day (and the first exercise in the log)." />
               <Button Content="♪ Rhythm" Command="{Binding PracticeRhythmCommand}" IsVisible="{Binding IsRhythmItem}"
                       ToolTip.Tip="Open the Rhythm Trainer for this item (Ctrl+Shift+Y): Log score adds the take's score to this item's notes for this day." />
-            </StackPanel>
+            </WrapPanel>
 
             <!-- Progress log for the selected item's block and day (collapsible; state remembered) -->
-            <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Margin="0,12,0,0" Classes="caption" TextWrapping="Wrap"
+            <TextBlock Grid.Row="4" Grid.ColumnSpan="3" Margin="0,12,0,0" Classes="caption" TextWrapping="Wrap"
                        Text="{Binding NotTrackedText}" IsVisible="{Binding ShowNotTracked}" />
-            <Expander Grid.Row="3" Grid.ColumnSpan="3" Margin="0,12,0,0" IsVisible="{Binding ShowLog}"
+            <Expander Grid.Row="4" Grid.ColumnSpan="3" Margin="0,12,0,0" IsVisible="{Binding ShowLog}"
                       IsExpanded="{Binding IsLogExpanded}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
               <Expander.Header>
                 <StackPanel Orientation="Horizontal" Spacing="12">
