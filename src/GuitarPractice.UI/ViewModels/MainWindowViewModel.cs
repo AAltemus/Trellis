@@ -386,7 +386,9 @@ public sealed partial class CategoryViewModel : ObservableObject
             Subcategories.Add(new SubcategoryViewModel(owner, this, s, s.Tuning?.Name, weights.GetValueOrDefault(s.Id)));
 
         RefreshSummary();
-        IsExpanded = IsSongs || Subcategories.Any(s => s.WeightValue > 0);
+        // As left last time (LayoutSettings.CategoriesExpanded); never saved: Songs and in-use categories open.
+        IsExpanded = owner.SavedCategoryExpanded(Id) ?? (IsSongs || Subcategories.Any(s => s.WeightValue > 0));
+        owner.OnCategoryExpandedChanged(Id, IsExpanded);
     }
 
     public int Id { get; }
@@ -401,6 +403,8 @@ public sealed partial class CategoryViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isExpanded;
+
+    partial void OnIsExpandedChanged(bool value) => _owner.OnCategoryExpandedChanged(Id, value);
 
     [ObservableProperty]
     private string _summary = "";

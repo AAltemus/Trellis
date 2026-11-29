@@ -4,6 +4,9 @@ public sealed class SettingsStoreTests : IDisposable
 {
     private sealed record Prefs(double Bpm, int Beats, string? Name = null);
 
+    // Same shape as the UI's LayoutSettings ("layout"; CategoriesExpanded added 2026-11-29).
+    private sealed record Layout(bool LogExpanded = true, bool LibraryExpanded = true, Dictionary<int, bool>? CategoriesExpanded = null);
+
     private readonly TestDatabase _db = new();
     private readonly SettingsStore _store;
 
@@ -96,5 +99,23 @@ public sealed class SettingsStoreTests : IDisposable
             db.SaveChanges();
         }
         Assert.Null(_store.Get<Prefs>("metronome"));
+    }
+
+    [Fact]
+    public void Int_keyed_map_round_trips_and_older_json_without_it_still_reads()
+    {
+        _store.Set("layout", new Layout(LibraryExpanded: false, CategoriesExpanded: new() { [1] = false, [7] = true, [10001] = false }));
+        var back = _store.Get<Layout>("layout")!;
+        Assert.False(back.LibraryExpanded);
+        Assert.Equal(new Dictionary<int, bool> { [1] = false, [7] = true, [10001] = false }, back.CategoriesExpanded);
+
+        using (var db = _db.CreateDbContext())
+        {
+            db.AppSettings.Single(s => s.Key == "layout").Json = """{"LogExpanded":false,"LibraryExpanded":true}""";
+            db.SaveChanges();
+        }
+        var old = _store.Get<Layout>("layout")!;                        // saved by 1.0.7 and before
+        Assert.False(old.LogExpanded);
+        Assert.Null(old.CategoriesExpanded);
     }
 }
