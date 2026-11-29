@@ -51,11 +51,15 @@ public sealed class DatabaseInitializer(IDbContextFactory<PracticeDbContext> con
 
         EnsureNotNewer(db);
 
-        // Fail with a clear message instead of a "no such table" error deep inside the first query.
+#if DEBUG
+        // Fail with a clear message instead of a "no such table" error deep inside the first query. Debug builds only:
+        // it builds EF's design-time model and compares it with the migrations, which costs 1–2 s at every start on a
+        // slow phone, and a release can't have the gap anyway (MigrationTests fails CI when a migration is missing).
         if (db.Database.HasPendingModelChanges())
             throw new InvalidOperationException(
                 "The data model changed since the last migration. Run scripts/sync-db.cs (dotnet run --file scripts/sync-db.cs) " +
                 "(VS Code runs it automatically before every F5 launch).");
+#endif
 
         var pending = db.Database.GetPendingMigrations().ToList();
         if (pending.Count > 0 && File.Exists(AppPaths.DatabasePath))
