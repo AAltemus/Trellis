@@ -3,7 +3,15 @@
              x:Class="GuitarPractice.App.App"
              RequestedThemeVariant="Light">
   <Application.Styles>
-    <FluentTheme />
+    <!-- A fixed accent, steel blue: without it Fluent takes the OS accent colour, and desktop doesn't follow the OS.
+         Muted on purpose (the board's category colours stay the loud ones), one shade per theme: lighter on dark.
+         Desktop only: the phone heads keep the platform accent. scripts/readme-screenshots.cs sets the same colours. -->
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#FF386695" />
+        <ColorPaletteResources x:Key="Dark" Accent="#FF6B90B6" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://GuitarPractice.UI/Styles/TrellisStyles.axaml" />
   </Application.Styles>
 </Application>

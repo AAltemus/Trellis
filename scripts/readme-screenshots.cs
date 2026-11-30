@@ -246,7 +246,11 @@ sealed class ShotApp : Application
     public override void Initialize()
     {
         RequestedThemeVariant = ThemeVariant.Light;
-        Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
+        // The same fixed accent as App.axaml (steel blue, one shade per theme; not the OS accent).
+        var fluent = new Avalonia.Themes.Fluent.FluentTheme();
+        fluent.Palettes[ThemeVariant.Light] = new Avalonia.Themes.Fluent.ColorPaletteResources { Accent = Color.Parse("#FF386695") };
+        fluent.Palettes[ThemeVariant.Dark] = new Avalonia.Themes.Fluent.ColorPaletteResources { Accent = Color.Parse("#FF6B90B6") };
+        Styles.Add(fluent);
         // The same app-wide styles as App.axaml (shared with phones), not a copy.
         Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://Trellis/"))
         {
