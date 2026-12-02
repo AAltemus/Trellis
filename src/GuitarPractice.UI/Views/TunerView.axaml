@@ -42,7 +42,7 @@
     <!-- Mode -->
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16">
       <RadioButton GroupName="mode" Content="Tuner" IsChecked="{Binding IsTunerMode}" />
-      <RadioButton GroupName="mode" Content="Bend trainer" IsChecked="{Binding IsBendMode}" />
+      <RadioButton GroupName="mode" Content="{Binding BendModeLabel}" IsChecked="{Binding IsBendMode}" />
     </StackPanel>
 
     <TextBlock Text="{Binding BendTitle}" HorizontalAlignment="Center" FontSize="16" FontWeight="SemiBold"

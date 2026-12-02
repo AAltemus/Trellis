@@ -122,6 +122,40 @@ public sealed partial class TunerViewModel : ObservableObject, IDisposable
         set => IsBendMode = !value;
     }
 
+    private Func<bool>? _canUseBendMode;
+
+    /// <summary>
+    /// Optional, set by the host: whether Bend mode may be switched on now (null = always, as on desktop). While it says
+    /// no, picking Bend mode goes back to Tuner mode and raises <see cref="BendModeRefused"/>; a remembered Bend mode
+    /// opens in Tuner mode. Call <see cref="RecheckBendMode"/> when its answer changes.
+    /// </summary>
+    public Func<bool>? CanUseBendMode
+    {
+        get => _canUseBendMode;
+        set
+        {
+            _canUseBendMode = value;
+            RecheckBendMode();
+        }
+    }
+
+    /// <summary>The user picked Bend mode while <see cref="CanUseBendMode"/> said no (raised after going back to Tuner mode).</summary>
+    public event EventHandler? BendModeRefused;
+
+    /// <summary>A host's note after the Bend trainer button's text (empty = none).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BendModeLabel))]
+    private string _bendModeNote = "";
+
+    /// <summary>The Bend trainer button's text.</summary>
+    public string BendModeLabel => "Bend trainer" + BendModeNote;
+
+    /// <summary>Asks <see cref="CanUseBendMode"/> again: back to Tuner mode if Bend mode may no longer be used.</summary>
+    public void RecheckBendMode()
+    {
+        if (IsBendMode && _canUseBendMode?.Invoke() == false) IsBendMode = false;
+    }
+
     [ObservableProperty]
     private BendIntervalOption? _selectedBendInterval;
 
@@ -233,6 +267,18 @@ public sealed partial class TunerViewModel : ObservableObject, IDisposable
     partial void OnIsBendModeChanged(bool value)
     {
         if (_loading) return;
+        if (value && _canUseBendMode?.Invoke() == false)
+        {
+            // Not now: back to Tuner mode once this change has reached the radio buttons (a change made from inside
+            // the binding's own update wouldn't), then tell the host. Nothing switches to bend tracking meanwhile.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_disposed) return;
+                IsBendMode = false;
+                BendModeRefused?.Invoke(this, EventArgs.Empty);
+            });
+            return;
+        }
         _bend.Reset();
         ApplyTuning();
     }
