@@ -145,6 +145,14 @@ public static class ExerciseDescriptions
                 "sound professional.",
         [709] = "Play riffs along with a drum beat and line your notes up with the kick and snare drums. Record " +
                 "yourself and listen back for notes that land early or late.",
+        [710] = "Chords are several notes played together. Start with the open chords (shapes near the nut that use " +
+                "open strings): E, A, D, G, C, Em, Am and Dm. Play each one a string at a time to check every note " +
+                "rings, then strum it.",
+        [711] = "Strumming is brushing the pick across the strings in rhythm. Start with one down strum per click, " +
+                "then down-up (two per click). Keep the hand moving down and up all the time, even on strums you skip.",
+        [712] = "A power chord is two or three notes (the root, the fifth and maybe the octave) on the low strings: " +
+                "the sound of most rock riffs. One shape works anywhere on the neck; slide it to another fret and " +
+                "it's a new chord.",
 
         // ---- Theory ----
         [801] = "Learn the name of every note on the neck. Take one string a day and say each note as you play it, " +
@@ -168,6 +176,12 @@ public static class ExerciseDescriptions
                 "notes, and which keys are close neighbours. Useful for working out songs and writing your own.",
         [808] = "Read rhythms written in music notation (note lengths, rests, ties, dotted notes, triplets) and play " +
                 "them in time. The Rhythm Trainer can play rhythms for you and score your playing.",
+        [809] = "Tab (tablature) is how most guitar music is written online: six lines are the six strings, thinnest " +
+                "at the top, and each number is the fret to play. Learn it first, plus the marks for bends (b), " +
+                "slides (/), hammer-ons (h) and pull-offs (p).",
+        [810] = "A scale is a set of notes that sound good together. The minor pentatonic has five notes; its first " +
+                "shape (box 1) spans four or five frets, two notes per string. Most rock and blues solos come from " +
+                "it. Learn it up and down with alternate picking.",
 
         // ---- Ear training ----
         [901] = "Learn to name the distance between two notes just by hearing them, one after the other or together. " +

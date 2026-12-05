@@ -16,7 +16,7 @@ public sealed class LibraryStoreTests : IDisposable
         var library = _db.Library.LoadLibrary();
 
         Assert.Equal(12, library.Count);
-        Assert.Equal(78, library.Sum(c => c.Subcategories.Count));
+        Assert.Equal(83, library.Sum(c => c.Subcategories.Count));
         Assert.Equal(library.OrderBy(c => c.SortOrder).ThenBy(c => c.Id).Select(c => c.Id), library.Select(c => c.Id));
         Assert.Single(library, c => c.Kind == CategoryKind.Songs);
         Assert.Equal(6, _db.Library.LoadTunings().Count);

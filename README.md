@@ -65,10 +65,16 @@ Ear trainer: chords in a key, with the round's score (dark):
 - Warmup subcategories are pinned to the start of each day: they're on/off, not weighted.
 - **Songs** is a category of kind `Songs`. Its subcategories are songs with artist, tuning and status
   (Learning / Polishing / Maintaining) and are weighted and scheduled like any drill.
-- 78 built-in subcategories across 11 exercise categories, each with practice notes and BPM ranges where relevant.
+- 83 built-in subcategories across 11 exercise categories, each with practice notes and BPM ranges where relevant.
   Add your own categories and subcategories from the library panel.
 - **ⓘ** beside each library item (and beside the timer's title) explains in plain words what the exercise is and how
   to start, followed by its practice tip; for your own items it shows your note.
+- **Levels:** every built-in exercise is tagged Beginner, Intermediate or Advanced. **Show** at the top of the library
+  limits it to one level (remembered); your own items, songs and anything in your routine always show.
+- **Starter routines:** on first start a card asks for your level and sets up a Beginner (30 min a day),
+  Intermediate (45) or Advanced (60) routine, or keeps the sample routine. Later, **Start from a preset…** swaps the
+  routine's built-in exercises for a preset's (asks first; your own items, songs, minutes per day and history stay).
+  Either way the library's Show filter switches to that level.
 - Any subcategory, built-in or your own, can be removed with its ✕ (asks first). Removing hides it from the library
   and the routine but deletes nothing: its practice time and progress stay, and the Progress window still lists it
   ("removed from library") while it has history. **Removed items** at the bottom of the library lists them with
