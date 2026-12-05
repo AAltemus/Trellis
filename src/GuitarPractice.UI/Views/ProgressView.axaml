@@ -32,6 +32,7 @@
     <Style Selector="TextBox.renameBox"><Setter Property="Width" Value="260" /></Style>
     <Style Selector="TextBlock.removedLabel"><Setter Property="Width" Value="240" /></Style>
     <Style Selector="TextBlock.dayCol"><Setter Property="Width" Value="150" /></Style>
+    <Style Selector="TextBlock.dayShort"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="TextBlock.timeCol"><Setter Property="Width" Value="70" /></Style>
     <Style Selector="TextBlock.ratingCol"><Setter Property="Width" Value="60" /></Style>
     <Style Selector="TextBlock.takesCol"><Setter Property="Width" Value="50" /></Style>
@@ -47,14 +48,16 @@
       <!-- An exercise: name, then its detail, then target + bar + Rename/Remove -->
       <Style Selector="TextBlock.summaryLabel"><Setter Property="Width" Value="NaN" /><Setter Property="Grid.ColumnSpan" Value="5" /></Style>
       <Style Selector="TextBlock.summaryDetail"><Setter Property="Grid.Row" Value="1" /><Setter Property="Grid.Column" Value="1" /><Setter Property="Grid.ColumnSpan" Value="5" /></Style>
-      <Style Selector="NumericUpDown.summaryTarget"><Setter Property="Width" Value="110" /><Setter Property="Grid.Row" Value="2" /><Setter Property="Grid.Column" Value="1" /></Style>
+      <Style Selector="NumericUpDown.summaryTarget"><Setter Property="Width" Value="160" /><Setter Property="Grid.Row" Value="2" /><Setter Property="Grid.Column" Value="1" /></Style>
       <Style Selector="Panel.summaryBar"><Setter Property="Width" Value="NaN" /><Setter Property="Grid.Row" Value="2" /><Setter Property="Grid.Column" Value="2" /><Setter Property="Grid.ColumnSpan" Value="2" /></Style>
       <Style Selector="StackPanel.summaryButtons"><Setter Property="Grid.Row" Value="2" /><Setter Property="Grid.Column" Value="4" /><Setter Property="Grid.ColumnSpan" Value="2" /></Style>
       <Style Selector="Grid.summaryRow"><Setter Property="Margin" Value="0,4" /></Style>
       <Style Selector="TextBox.renameBox"><Setter Property="Width" Value="200" /></Style>
       <Style Selector="TextBlock.removedLabel"><Setter Property="Width" Value="120" /></Style>
-      <!-- Day table: Day, Time, Exercises, Rating (Takes and Notes are in the editor below) -->
-      <Style Selector="TextBlock.dayCol"><Setter Property="Width" Value="96" /></Style>
+      <!-- Day table: Day (short date, a gap before Time), Time, Exercises, Rating (Takes and Notes are in the editor below) -->
+      <Style Selector="TextBlock.dayCol"><Setter Property="Width" Value="96" /><Setter Property="Margin" Value="0,0,6,0" /></Style>
+      <Style Selector="TextBlock.dayLong"><Setter Property="IsVisible" Value="False" /></Style>
+      <Style Selector="TextBlock.dayShort"><Setter Property="IsVisible" Value="True" /></Style>
       <Style Selector="TextBlock.timeCol"><Setter Property="Width" Value="48" /></Style>
       <Style Selector="TextBlock.ratingCol"><Setter Property="Width" Value="40" /></Style>
       <Style Selector="TextBlock.takesCol"><Setter Property="IsVisible" Value="False" /></Style>
@@ -215,9 +218,9 @@
       </StackPanel>
 
       <!-- Charts (two single-axis charts) + day table -->
-      <Grid Grid.Row="3" RowDefinitions="Auto,170,Auto,100,Auto,Auto">
+      <Grid Grid.Row="3" RowDefinitions="Auto,Auto,Auto,100,Auto,Auto">
         <TextBlock Text="Tempo per exercise (BPM)" Classes="charttitle" />
-        <c:ProgressChart Grid.Row="1" Kind="Line" Series="{Binding BpmSeries}" ReferenceValue="{Binding TargetBpm}"
+        <c:ProgressChart Grid.Row="1" Kind="Line" MinHeight="170" Series="{Binding BpmSeries}" ReferenceValue="{Binding TargetBpm}"
                          ReferenceLabel="{Binding TargetLabel}" From="{Binding ChartFrom}" To="{Binding ChartTo}"
                          EmptyText="Log what you played with a BPM to see your tempo over time" />
         <TextBlock Grid.Row="2" Text="Minutes practised per day" Classes="charttitle" Margin="0,10,0,4" />
@@ -236,7 +239,8 @@
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:DayRowViewModel">
               <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
-                <TextBlock Classes="dayCol" Text="{Binding DateText}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="dayCol dayLong" Text="{Binding DateText}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="dayCol dayShort" Text="{Binding ShortDateText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DateText}" />
                 <TextBlock Classes="timeCol" Grid.Column="1" Text="{Binding TimeText}" />
                 <TextBlock Grid.Column="2" Text="{Binding ExercisesText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ExercisesText}" Margin="0,0,8,0" />
                 <TextBlock Classes="ratingCol" Grid.Column="3" Text="{Binding RatingText}" />

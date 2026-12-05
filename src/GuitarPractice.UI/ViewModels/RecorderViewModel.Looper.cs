@@ -93,8 +93,11 @@ public sealed partial class RecorderViewModel
     private double _latencyMs;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LatencyText))]
+    [NotifyPropertyChangedFor(nameof(LatencyText), nameof(IsLatencyMeasured))]
     private string? _latencyMeasuredOn;
+
+    /// <summary>False until Calibrate has measured the round trip (a warning shows at the top of the Looper).</summary>
+    public bool IsLatencyMeasured => LatencyMeasuredOn is not null;
 
     public string LatencyText => $"{LatencyMs:0.0} ms{(LatencyMeasuredOn is { } on ? $" (measured on {on})" : " (not measured yet: Calibrate)")}";
 
