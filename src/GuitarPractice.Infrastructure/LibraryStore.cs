@@ -74,6 +74,56 @@ public sealed class LibraryStore(IDbContextFactory<PracticeDbContext> contextFac
         return routine;
     }
 
+    /// <summary>True once a routine exists (false only before the very first start has created "My routine").</summary>
+    public bool HasRoutine()
+    {
+        using var db = contextFactory.CreateDbContext();
+        return db.Routines.Any();
+    }
+
+    /// <summary>
+    /// Replaces the routine's built-in exercises with <paramref name="preset"/>'s (one transaction). The user's own items
+    /// and songs stay, with their weights. Preset items the user removed from the library are skipped (they stay
+    /// removed). With <paramref name="setMinutes"/> (first run) every day gets the preset's minutes. Returns the new
+    /// weights of the built-in exercises (subcategory ID → weight; absent = 0).
+    /// </summary>
+    public IReadOnlyDictionary<int, int> ApplyPreset(int routineId, RoutinePreset preset, bool setMinutes)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        using var db = contextFactory.CreateDbContext();
+        var routine = db.Routines.Include(r => r.Items).Include(r => r.DayBudgets).AsSplitQuery().Single(r => r.Id == routineId);
+        var builtInExercises = db.Subcategories
+            .Where(s => s.IsBuiltIn && s.Category.Kind == CategoryKind.Exercise)
+            .Select(s => new { s.Id, s.IsArchived })
+            .ToDictionary(s => s.Id, s => s.IsArchived);
+
+        var weights = preset.Items
+            .Where(p => builtInExercises.TryGetValue(p.SubcategoryId, out var archived) && !archived)
+            .ToDictionary(p => p.SubcategoryId, p => Math.Clamp(p.Weight, 1, 10));
+
+        // Same key in and out of the preset: update the row in place (removing and re-adding it would clash in EF).
+        foreach (var item in routine.Items.Where(i => builtInExercises.ContainsKey(i.SubcategoryId)).ToList())
+        {
+            if (weights.TryGetValue(item.SubcategoryId, out var weight)) item.Weight = weight;
+            else db.RoutineItems.Remove(item);
+        }
+        var kept = routine.Items.Select(i => i.SubcategoryId).ToHashSet();
+        foreach (var (id, weight) in weights)
+            if (!kept.Contains(id)) routine.Items.Add(new RoutineItem { SubcategoryId = id, Weight = weight });
+
+        if (setMinutes)
+        {
+            foreach (var day in Enum.GetValues<DayOfWeek>())
+            {
+                var budget = routine.DayBudgets.FirstOrDefault(b => b.Day == day);
+                if (budget is null) routine.DayBudgets.Add(new RoutineDayBudget { Day = day, Minutes = preset.MinutesPerDay });
+                else budget.Minutes = preset.MinutesPerDay;
+            }
+        }
+        db.SaveChanges();
+        return weights;
+    }
+
     /// <summary>Upserts a weight; 0 removes the subcategory from the routine.</summary>
     public void SetWeight(int routineId, int subcategoryId, int weight)
     {

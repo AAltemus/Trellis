@@ -17,6 +17,14 @@ public enum CategoryKind
     Songs = 1,
 }
 
+/// <summary>How hard a built-in exercise is; the library filter and the starter routines use it.</summary>
+public enum ExerciseLevel
+{
+    Beginner = 1,
+    Intermediate = 2,
+    Advanced = 3,
+}
+
 public enum SongStatus
 {
     Learning = 0,

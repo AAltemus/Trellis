@@ -68,6 +68,30 @@
           <StackPanel Spacing="10" Margin="0,0,8,0">
             <TextBlock Text="My routine" FontSize="20" FontWeight="SemiBold" />
 
+            <!-- First start only: pick a starting routine by level (or keep the sample one) -->
+            <Border Classes="starter" IsVisible="{Binding IsChoosingStarter}">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Welcome! How long have you been playing?" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="Pick one and Trellis sets up a starting routine for you. You can change any of it, and start from another level later (Library → Start from a preset…)." />
+                <ItemsControl ItemsSource="{Binding Presets}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PresetOptionViewModel">
+                      <Button Classes="preset" Command="{Binding ChooseCommand}">
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                          <TextBlock Classes="caption" Text="{Binding Summary}" TextWrapping="Wrap" />
+                          <TextBlock Classes="caption" Text="{Binding MinutesText}" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="flat" Content="Keep the sample routine" Command="{Binding KeepSampleRoutineCommand}"
+                        ToolTip.Tip="One exercise from every category, 60 minutes a day" />
+              </StackPanel>
+            </Border>
+
             <TextBlock Text="Minutes per day" FontWeight="SemiBold" />
             <Grid ColumnDefinitions="40,*,64" ToolTip.Tip="Sets every day to the same minutes">
               <TextBlock Text="All" VerticalAlignment="Center" />
@@ -127,10 +151,43 @@
             <TextBlock Classes="caption" TextWrapping="Wrap"
                        Text="Set a weight on any subcategory to add it to your routine. 0 removes it. ⓘ shows what an exercise is and how to practise it." />
 
+            <!-- Level filter (remembered) and ready-made routines by level -->
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+              <TextBlock Text="Show" VerticalAlignment="Center" />
+              <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:MainWindowViewModel.LevelOptions}"
+                        SelectedItem="{Binding LevelFilter}" AutomationProperties.Name="Level filter"
+                        ToolTip.Tip="Show only the exercises of one level. Your own items and songs always show." />
+              <Button Grid.Column="2" Content="Start from a preset…" Command="{Binding TogglePresetsCommand}"
+                      ToolTip.Tip="Replace the built-in exercises in your routine with a ready-made set for your level (asks first)" />
+            </Grid>
+            <StackPanel IsVisible="{Binding IsPickingPreset}" Spacing="6">
+              <TextBlock Classes="caption" TextWrapping="Wrap"
+                         Text="A ready-made set of exercises for your level. Your own items, songs and minutes per day stay." />
+              <ItemsControl ItemsSource="{Binding Presets}" IsVisible="{Binding !IsConfirmingPreset}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PresetOptionViewModel">
+                    <Button Classes="preset" Command="{Binding PickCommand}">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                        <TextBlock Classes="caption" Text="{Binding Summary}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel IsVisible="{Binding IsConfirmingPreset}" Spacing="4">
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding PresetConfirmText}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button Content="Replace" Command="{Binding ConfirmPresetCommand}" Padding="8,2" />
+                  <Button Content="Cancel" Command="{Binding CancelPresetCommand}" Padding="8,2" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+
             <ItemsControl ItemsSource="{Binding Categories}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:CategoryViewModel">
-                  <Expander IsExpanded="{Binding IsExpanded}" HorizontalAlignment="Stretch"
+                  <Expander IsExpanded="{Binding IsExpanded}" IsVisible="{Binding IsShown}" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch" Margin="0,3">
                     <Expander.Header>
                       <StackPanel Orientation="Horizontal" Spacing="8">
@@ -144,12 +201,18 @@
                       <ItemsControl ItemsSource="{Binding Subcategories}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:SubcategoryViewModel">
-                            <StackPanel Margin="0,4">
+                            <StackPanel Margin="0,4" IsVisible="{Binding IsShown}">
                               <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel>
                                   <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" ToolTip.Tip="{Binding AboutTip}" />
-                                  <TextBlock Classes="caption" Text="{Binding Detail}"
-                                             IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                  <!-- Level tag + BPM / song details -->
+                                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                                    <Border Classes="level" IsVisible="{Binding LevelText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                      <TextBlock Text="{Binding LevelText}" />
+                                    </Border>
+                                    <TextBlock Classes="caption" Text="{Binding Detail}" VerticalAlignment="Center"
+                                               IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                  </StackPanel>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
                                   <ToggleButton Classes="info" Content="ⓘ"

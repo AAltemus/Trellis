@@ -24,7 +24,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly ProgressStore _progressStore;
     private readonly SettingsStore _settingsStore;
     private readonly int _routineId;
-    private readonly bool _loading;
+    private bool _loading; // construction, or a preset being applied: weight/day changes don't save one by one
     private DateOnly _weekStart; // the displayed week (see MainWindowViewModel.Navigation.cs)
     private readonly Dictionary<PracticeKey, PracticeState> _progress;
     private int _seed;
@@ -87,6 +87,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         InitializeWeeks();
 
         Tunings = store.LoadTunings();
+        var firstStart = !store.HasRoutine();
         var routine = store.GetOrCreateDefaultRoutine();
         _routineId = routine.Id;
         _seed = routine.PlanSeed == 0 ? 1 : routine.PlanSeed;
@@ -101,6 +102,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         foreach (var category in store.LoadLibrary())
             Categories.Add(new CategoryViewModel(this, category, weights));
         RefreshRemoved();
+        InitializeStarter(firstStart);
 
         _loading = false;
         Regenerate();
@@ -452,12 +454,29 @@ public sealed partial class CategoryViewModel : ObservableObject
     [RelayCommand]
     private void CancelRemove() => IsConfirmingRemove = false;
 
+    /// <summary>
+    /// Shown unless the level filter leaves none of its items: categories without levelled items (the user's own,
+    /// Songs) always show, so their Add rows stay reachable.
+    /// </summary>
+    public bool IsShown => _owner.LevelFilter.Level is null || !Subcategories.Any(s => s.Level is not null) || Subcategories.Any(s => s.IsShown);
+
+    internal void RefreshShown()
+    {
+        foreach (var s in Subcategories) s.RefreshShown();
+        OnPropertyChanged(nameof(IsShown));
+        RefreshSummary();
+    }
+
     public void RefreshSummary()
     {
         var selected = Subcategories.Count(s => s.WeightValue > 0);
-        Summary = selected == 0
+        var summary = selected == 0
             ? $"{Subcategories.Count} available"
             : $"{selected} of {Subcategories.Count} selected";
+        // Filtered by level: say how many of them are showing ("2 advanced · 5 available").
+        if (_owner.LevelFilter.Level is { } level && Subcategories.Any(s => s.Level is not null))
+            summary = $"{Subcategories.Count(s => s.Level == level)} {level.ToString().ToLowerInvariant()} · {summary}";
+        Summary = summary;
     }
 
     private bool CanAddSubcategory() => !string.IsNullOrWhiteSpace(NewSubcategoryName);
@@ -493,6 +512,7 @@ public sealed partial class SubcategoryViewModel : ObservableObject
         Owner = owner;
         _weight = weight; // backing field: initial load must not trigger a save
         Detail = BuildDetail(entity, tuningName);
+        Level = ExerciseLevels.For(entity.Id);
     }
 
     public CategoryViewModel Owner { get; }
@@ -519,6 +539,23 @@ public sealed partial class SubcategoryViewModel : ObservableObject
     private bool _isAboutOpen;
 
     public string? Detail { get; }
+
+    /// <summary>Beginner / Intermediate / Advanced for built-ins (<see cref="ExerciseLevels"/>); null for the user's own.</summary>
+    public ExerciseLevel? Level { get; }
+
+    public string? LevelText => Level?.ToString();
+
+    public bool IsBuiltInExercise => _entity.IsBuiltIn && Owner.IsExercise;
+
+    /// <summary>
+    /// Passes the library's level filter. The user's own items, songs and anything in the routine always do (the
+    /// Intermediate preset has beginner items). Re-read only on filter changes and presets, so an item whose weight
+    /// drops to 0 stays put until then instead of vanishing under the slider.
+    /// </summary>
+    public bool IsShown => _main.LevelFilter.Level is not { } level || Level is null || Level == level || WeightValue > 0;
+
+    internal void RefreshShown() => OnPropertyChanged(nameof(IsShown));
+
     public bool IsPinned => _entity.Pin != PinMode.None;
     public int PinnedMinutes => _entity.PinnedMinutes ?? _entity.MinSessionMinutes;
     public string PinnedLabel => $"Include · pinned first, {PinnedMinutes} min every practice day";

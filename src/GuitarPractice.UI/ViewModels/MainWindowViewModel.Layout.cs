@@ -7,11 +7,13 @@ namespace GuitarPractice.App.ViewModels;
 /// <paramref name="CategoriesExpanded"/>: the library's category sections by category ID, as last seen (archived ones
 /// keep their entry). A category with no entry (never saved, or added since) opens as before: Songs and categories with
 /// a weighted item open, the rest closed. Null in settings saved before 2026-11-29.
+/// <paramref name="LevelFilter"/>: the library's level filter (null = all levels; 2026-12-05).
 /// </summary>
 public sealed record LayoutSettings(
     bool LogExpanded = true,
     bool LibraryExpanded = true,
-    Dictionary<int, bool>? CategoriesExpanded = null);
+    Dictionary<int, bool>? CategoriesExpanded = null,
+    Domain.ExerciseLevel? LevelFilter = null);
 
 public sealed partial class MainWindowViewModel
 {
@@ -34,6 +36,7 @@ public sealed partial class MainWindowViewModel
         IsLogExpanded = saved.LogExpanded;
         IsLibraryExpanded = saved.LibraryExpanded;
         _categoriesExpanded = saved.CategoriesExpanded is { } map ? new Dictionary<int, bool>(map) : [];
+        LevelFilter = LevelOptions.FirstOrDefault(o => o.Level == saved.LevelFilter) ?? LevelOptions[0]; // before _layoutLoaded: no save
         _layoutLoaded = true;
     }
 
@@ -56,6 +59,6 @@ public sealed partial class MainWindowViewModel
     private void SaveLayout()
     {
         if (!_layoutLoaded) return;
-        _settingsStore.Set(LayoutSettingsKey, new LayoutSettings(IsLogExpanded, IsLibraryExpanded, new Dictionary<int, bool>(_categoriesExpanded)));
+        _settingsStore.Set(LayoutSettingsKey, new LayoutSettings(IsLogExpanded, IsLibraryExpanded, new Dictionary<int, bool>(_categoriesExpanded), LevelFilter.Level));
     }
 }

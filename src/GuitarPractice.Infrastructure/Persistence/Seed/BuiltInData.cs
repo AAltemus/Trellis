@@ -108,6 +108,10 @@ internal static class BuiltInData
             new("Chord changes", "One-minute changes: count clean switches between two chords and beat your best.", 5, 15),
             new("Muting & tight stops", "Stop chords exactly on the beat and kill string noise with both hands.", 10, 20, 80, 180),
             new("Locking in with drums", "Play riffs over drum loops. Record and check your attacks line up with kick and snare.", 10, 20),
+            // Beginner items (2026-12-05): appended so existing IDs never move.
+            new("Open chords", "Learn E, A, D, G, C, Em, Am and Dm. Press just behind the fret and check that every string rings.", 10, 20),
+            new("Basic strumming", "Down strums on every beat, then down-up 8ths. Keep the arm moving even when you skip a strum.", 5, 15, 60, 120),
+            new("Power chords", "Root and fifth (plus the octave) on the low strings. Mute the strings you aren't playing.", 10, 20, 60, 140),
         ],
         [8] =
         [
@@ -119,6 +123,9 @@ internal static class BuiltInData
             new("Chord construction & extensions", "Build sus, add9, 9th, 11th and 13th chords from formulas.", 10, 20),
             new("Circle of fifths & keys", "Key signatures, relative minors and common modulations.", 5, 15),
             new("Rhythm reading", "Read and play rhythms from notation: rests, ties, dotted notes, triplets.", 10, 20),
+            // Beginner items (2026-12-05): appended so existing IDs never move.
+            new("Reading tab", "Lines are strings (thinnest on top), numbers are frets. Learn the marks for bends, slides, hammer-ons and pull-offs.", 5, 15),
+            new("Minor pentatonic (first shape)", "Box 1 of the minor pentatonic, two notes per string, up and down with alternate picking.", 10, 20, 60, 120),
         ],
         [9] =
         [

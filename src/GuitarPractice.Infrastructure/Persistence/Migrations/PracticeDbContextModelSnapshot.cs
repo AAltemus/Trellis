@@ -1254,6 +1254,49 @@ namespace GuitarPractice.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = 710,
+                            CategoryId = 7,
+                            IsArchived = false,
+                            IsBuiltIn = true,
+                            MaxSessionMinutes = 20,
+                            MinSessionMinutes = 10,
+                            Name = "Open chords",
+                            Notes = "Learn E, A, D, G, C, Em, Am and Dm. Press just behind the fret and check that every string rings.",
+                            Pin = 0,
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 711,
+                            CategoryId = 7,
+                            IsArchived = false,
+                            IsBuiltIn = true,
+                            MaxSessionMinutes = 15,
+                            MinSessionMinutes = 5,
+                            Name = "Basic strumming",
+                            Notes = "Down strums on every beat, then down-up 8ths. Keep the arm moving even when you skip a strum.",
+                            Pin = 0,
+                            SortOrder = 11,
+                            StartBpm = 60,
+                            TargetBpm = 120
+                        },
+                        new
+                        {
+                            Id = 712,
+                            CategoryId = 7,
+                            IsArchived = false,
+                            IsBuiltIn = true,
+                            MaxSessionMinutes = 20,
+                            MinSessionMinutes = 10,
+                            Name = "Power chords",
+                            Notes = "Root and fifth (plus the octave) on the low strings. Mute the strings you aren't playing.",
+                            Pin = 0,
+                            SortOrder = 12,
+                            StartBpm = 60,
+                            TargetBpm = 140
+                        },
+                        new
+                        {
                             Id = 801,
                             CategoryId = 8,
                             IsArchived = false,
@@ -1355,6 +1398,34 @@ namespace GuitarPractice.Infrastructure.Persistence.Migrations
                             Notes = "Read and play rhythms from notation: rests, ties, dotted notes, triplets.",
                             Pin = 0,
                             SortOrder = 8
+                        },
+                        new
+                        {
+                            Id = 809,
+                            CategoryId = 8,
+                            IsArchived = false,
+                            IsBuiltIn = true,
+                            MaxSessionMinutes = 15,
+                            MinSessionMinutes = 5,
+                            Name = "Reading tab",
+                            Notes = "Lines are strings (thinnest on top), numbers are frets. Learn the marks for bends, slides, hammer-ons and pull-offs.",
+                            Pin = 0,
+                            SortOrder = 9
+                        },
+                        new
+                        {
+                            Id = 810,
+                            CategoryId = 8,
+                            IsArchived = false,
+                            IsBuiltIn = true,
+                            MaxSessionMinutes = 20,
+                            MinSessionMinutes = 10,
+                            Name = "Minor pentatonic (first shape)",
+                            Notes = "Box 1 of the minor pentatonic, two notes per string, up and down with alternate picking.",
+                            Pin = 0,
+                            SortOrder = 10,
+                            StartBpm = 60,
+                            TargetBpm = 120
                         },
                         new
                         {

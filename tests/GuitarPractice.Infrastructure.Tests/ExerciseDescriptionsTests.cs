@@ -13,7 +13,7 @@ public sealed class ExerciseDescriptionsTests : IDisposable
     {
         var builtIns = _db.Query(db => db.Subcategories.AsNoTracking().Where(s => s.IsBuiltIn).Select(s => s.Id).ToList());
 
-        Assert.Equal(78, builtIns.Count);
+        Assert.Equal(83, builtIns.Count);
         Assert.All(builtIns, id => Assert.False(string.IsNullOrWhiteSpace(ExerciseDescriptions.For(id)), $"no description for {id}"));
         Assert.Empty(ExerciseDescriptions.All.Keys.Except(builtIns));
         Assert.All(ExerciseDescriptions.All.Values, d => Assert.InRange(d.Length, 60, 330));
