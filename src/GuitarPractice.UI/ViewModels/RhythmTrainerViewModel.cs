@@ -150,10 +150,12 @@ public sealed partial class RhythmTrainerViewModel : ObservableObject, IDisposab
         SelectedChannel = ChannelOptions.FirstOrDefault(c => c.Channel == s.Channel) ?? ChannelOptions[0];
         var looper = settings.Get<LooperSettings>(RecorderViewModel.LooperSettingsKey) ?? new LooperSettings();
         LatencyMs = Math.Clamp(looper.LatencyMs, 0, 300);
-        IsLatencyMeasured = looper.MeasuredOn is not null;
-        LatencyText = looper.MeasuredOn is { } on
-            ? $"Latency {LatencyMs:0.0} ms (measured on {on}; Recorder → Looper → Calibrate to measure again)"
-            : "⚠ Timing isn't calibrated, so your notes will be marked late. Run Recorder → Looper → Calibrate once first.";
+        IsLatencySet = RecorderViewModel.IsSetLatency(LatencyMs);
+        LatencyText = !IsLatencySet
+            ? "⚠ Timing isn't calibrated, so your notes will be marked late. Run Recorder → Looper → Calibrate once first."
+            : looper.MeasuredOn is { } on
+                ? $"Latency {LatencyMs:0.0} ms (measured on {on}; Recorder → Looper → Calibrate to measure again)"
+                : $"Latency {LatencyMs:0.0} ms (set by hand; Recorder → Looper → Calibrate to measure it)";
         _loading = false;
         SelectDefaultLogBlock();
         EditSelected(); // the builder starts from the selected rhythm
@@ -249,8 +251,8 @@ public sealed partial class RhythmTrainerViewModel : ObservableObject, IDisposab
 
     public double LatencyMs { get; }
 
-    /// <summary>False until the Looper's Calibrate has measured the round trip: the latency text is then a warning.</summary>
-    public bool IsLatencyMeasured { get; }
+    /// <summary>False while the Looper's compensation is 0.0 ms (not calibrated or set by hand): the latency text is then a warning.</summary>
+    public bool IsLatencySet { get; }
 
     public string LatencyText { get; }
 

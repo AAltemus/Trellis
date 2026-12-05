@@ -286,7 +286,7 @@
             <ComboBox ItemsSource="{Binding ChannelOptions}" SelectedItem="{Binding SelectedChannel}" IsVisible="{Binding IsStereoDevice}"
                       IsEnabled="{Binding CanChange}" />
           </WrapPanel>
-          <TextBlock Classes.caption="{Binding IsLatencyMeasured}" Classes.warning="{Binding !IsLatencyMeasured}" Text="{Binding LatencyText}" TextWrapping="Wrap" />
+          <TextBlock Classes.caption="{Binding IsLatencySet}" Classes.warning="{Binding !IsLatencySet}" Text="{Binding LatencyText}" TextWrapping="Wrap" />
           <TextBlock Classes="caption" TextWrapping="Wrap"
                      Text="Short, muted notes (palm-muted or fretting-hand mute) are found most reliably; use your interface's direct monitoring to hear yourself." />
         </StackPanel>

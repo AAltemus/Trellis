@@ -89,17 +89,23 @@ public sealed partial class RecorderViewModel
 
     /// <summary>Round-trip compensation (0–300 ms).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LatencyText))]
+    [NotifyPropertyChangedFor(nameof(LatencyText), nameof(IsLatencySet))]
     private double _latencyMs;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LatencyText), nameof(IsLatencyMeasured))]
+    [NotifyPropertyChangedFor(nameof(LatencyText))]
     private string? _latencyMeasuredOn;
 
-    /// <summary>False until Calibrate has measured the round trip (a warning shows at the top of the Looper).</summary>
-    public bool IsLatencyMeasured => LatencyMeasuredOn is not null;
+    /// <summary>
+    /// True once there's a compensation, measured by Calibrate or set by hand. While it's 0.0 ms (never set, or turned
+    /// back down to 0) a warning shows at the top of the Looper and in the Rhythm Trainer.
+    /// </summary>
+    public bool IsLatencySet => IsSetLatency(LatencyMs);
 
-    public string LatencyText => $"{LatencyMs:0.0} ms{(LatencyMeasuredOn is { } on ? $" (measured on {on})" : " (not measured yet: Calibrate)")}";
+    /// <summary>As shown (0.0 ms = not set), so a slider resting at 0.03 still counts as 0.</summary>
+    internal static bool IsSetLatency(double ms) => Math.Round(ms, 1) > 0;
+
+    public string LatencyText => $"{LatencyMs:0.0} ms{(LatencyMeasuredOn is { } on ? $" (measured on {on})" : IsLatencySet ? " (set by hand)" : " (not measured yet: Calibrate)")}";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LooperStartText), nameof(CanChangeLoop))]
