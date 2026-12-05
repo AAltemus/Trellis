@@ -200,10 +200,14 @@ public sealed partial class DayTakeViewModel(string fileName, string? exercise, 
 /// <summary>An exercise run removed from the block: its history, read-only.</summary>
 public sealed record RemovedExerciseRow(string Label, string Detail);
 
-/// <summary>A day in the history table.</summary>
-public sealed record DayRowViewModel(DateOnly Date, int Seconds, IReadOnlyList<ExerciseLog> Exercises, int? Rating, string? Notes, int Takes = 0)
+/// <summary>A day in the history table. <paramref name="ThisYear"/>: the current year, which the short date leaves out.</summary>
+public sealed record DayRowViewModel(DateOnly Date, int Seconds, IReadOnlyList<ExerciseLog> Exercises, int? Rating, string? Notes, int Takes = 0,
+    int ThisYear = 0)
 {
     public string DateText => Date.ToString("ddd MMM d, yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>For a narrow table: "Wed Oct 14" this year, "Oct 14, 2025" otherwise.</summary>
+    public string ShortDateText => Date.ToString(Date.Year == ThisYear ? "ddd MMM d" : "MMM d, yyyy", CultureInfo.InvariantCulture);
     public string TimeText => Seconds > 0 ? PracticeProgress.Format(Seconds) : "–";
     public string ExercisesText => Exercises.Count == 0 ? "–" : string.Join("; ", Exercises.Select(Describe));
     public string RatingText => Rating is int r ? $"{r}/5" : "–";
@@ -582,7 +586,7 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
         foreach (var date in active.Keys.Union(takeCounts.Keys).OrderByDescending(d => d))
         {
             var d = active.GetValueOrDefault(date);
-            DayRows.Add(new DayRowViewModel(date, d?.SecondsPractised ?? 0, d?.Exercises ?? [], d?.Rating, d?.Notes, takeCounts.GetValueOrDefault(date)));
+            DayRows.Add(new DayRowViewModel(date, d?.SecondsPractised ?? 0, d?.Exercises ?? [], d?.Rating, d?.Notes, takeCounts.GetValueOrDefault(date), Today.Year));
         }
 
         var status = EditStatus;

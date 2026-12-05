@@ -97,8 +97,11 @@ public sealed class SeriesSwatch : Control
 
 /// <summary>
 /// Time chart with one y-axis (never dual): up to <see cref="MaxSeries"/> lines with markers (BPM per exercise) or day bars
-/// (minutes), an optional dashed reference line (target BPM), recessive gridlines on nice steps, a legend (≥ 2 series),
-/// direct labels at line ends, first/last date labels, and a hover tooltip on the nearest point.
+/// (minutes), an optional dashed reference line (target BPM), recessive gridlines on nice steps, a legend (≥ 2 series,
+/// wrapping onto more rows when narrow; the extra rows add to the chart's height), direct labels at line ends (only when
+/// there's room: below <see cref="EndLabelMinWidth"/> the legend alone names the lines), first/last date labels, and a
+/// hover tooltip on the nearest point. Target labels are drawn last, on a patch of the surface, at whichever end of
+/// their line has fewer points under them.
 /// </summary>
 public sealed class ProgressChart : Control
 {
@@ -133,11 +136,17 @@ public sealed class ProgressChart : Control
     private const double LegendHeight = 20;
     private const double LabelWidth = 160;
 
+    /// <summary>Below this width (a narrow window) the end-of-line labels are left out so the plot keeps the width.</summary>
+    public const double EndLabelMinWidth = 520;
+
+    private static readonly IBrush MeasureBrush = Brushes.Black;
+
     private (int Series, int Point) _hover = (-1, -1);
 
     static ProgressChart()
     {
         AffectsRender<ProgressChart>(SeriesProperty, PointsProperty, KindProperty, ReferenceValueProperty, FromProperty, ToProperty);
+        AffectsMeasure<ProgressChart>(SeriesProperty, KindProperty, FromProperty, ToProperty);
     }
 
     public ProgressChart() => ActualThemeVariantChanged += (_, _) => InvalidateVisual(); // redraw when Settings switches the theme
@@ -178,11 +187,48 @@ public sealed class ProgressChart : Control
 
     private bool ShowLegend(List<ChartSeries> series) => Kind == ChartKind.Line && series.Count >= 2;
 
+    private bool ShowEndLabels(List<ChartSeries> series, double width) => ShowLegend(series) && width >= EndLabelMinWidth;
+
+    /// <summary>Legend entries in rows: an entry that doesn't fit the rest of a row starts the next one.</summary>
+    private List<(ChartSeries Series, FormattedText Text, double X, int Row)> LegendLayout(List<ChartSeries> series, double width, IBrush ink)
+    {
+        var items = new List<(ChartSeries, FormattedText, double, int)>();
+        if (!ShowLegend(series)) return items;
+        var right = width - 10;
+        var maxText = Math.Clamp(right - LeftAxis - 15, 40, 260);
+        var (x, row) = (LeftAxis, 0);
+        foreach (var s in series)
+        {
+            var text = Fit(s.Label, maxText, ink);
+            var entry = 15 + text.Width;
+            if (x > LeftAxis && x + entry > right) (x, row) = (LeftAxis, row + 1);
+            items.Add((s, text, x, row));
+            x += entry + 16;
+        }
+        return items;
+    }
+
+    private int LegendRows(List<ChartSeries> series, double width)
+    {
+        var layout = LegendLayout(series, width, MeasureBrush);
+        return layout.Count == 0 ? 0 : layout[^1].Row + 1;
+    }
+
     private Rect PlotFor(List<ChartSeries> series)
     {
-        var top = 10 + (ShowLegend(series) ? LegendHeight : 0);
-        var right = Kind == ChartKind.Line && series.Count >= 2 ? LabelWidth : 10;
+        var top = 10 + LegendRows(series, Bounds.Width) * LegendHeight;
+        var right = ShowEndLabels(series, Bounds.Width) ? LabelWidth : 10;
         return new Rect(LeftAxis, top, Math.Max(1, Bounds.Width - LeftAxis - right), Math.Max(1, Bounds.Height - top - BottomAxis));
+    }
+
+    /// <summary>
+    /// Height: <see cref="Layoutable.MinHeight"/> holds one legend row; each further row (a narrow chart) adds its height,
+    /// so a wrapped legend never squeezes the plot.
+    /// </summary>
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var rows = double.IsFinite(availableSize.Width) ? LegendRows(Visible(), availableSize.Width) : 0;
+        return new Size(0, MinHeight + Math.Max(0, rows - 1) * LegendHeight);
     }
 
     private int Days => Math.Max(1, To.DayNumber - From.DayNumber + 1);
@@ -256,22 +302,14 @@ public sealed class ProgressChart : Control
             {
                 var y = Math.Round(Y(reference)) + 0.5;
                 context.DrawLine(new Pen(ink, 1, new DashStyle([4, 3], 0)), new Point(plot.X, y), new Point(plot.Right, y));
-                if (ReferenceLabel is { } label) DrawText(context, label, new Point(plot.X + 4, y - 8), ink);
             }
 
             // Own targets: dashed in the series colour, labelled in ink with the series marker (never colour alone).
-            var usedLabelYs = new List<double>();
-            if (ReferenceValue is double blockRef) usedLabelYs.Add(Y(blockRef) - 8);
             foreach (var s in series.Where(s => s.Target is not null))
             {
                 var y = Math.Round(Y(s.Target!.Value)) + 0.5;
-                var color = new SolidColorBrush(ChartPalette.Series(s.Slot, dark));
-                context.DrawLine(new Pen(color, 1.5, new DashStyle([6, 4], 0)), new Point(plot.X, y), new Point(plot.Right, y));
-                var labelY = y - 8;
-                if (usedLabelYs.Any(u => Math.Abs(u - labelY) < 12)) continue; // the line is still there; avoid stacked text
-                usedLabelYs.Add(labelY);
-                ChartPalette.DrawMarker(context, s.Slot, new Point(plot.X + 8, labelY), color, null, 3.5);
-                DrawText(context, $"target {s.Target.Value:0}", new Point(plot.X + 16, labelY), ink);
+                context.DrawLine(new Pen(new SolidColorBrush(ChartPalette.Series(s.Slot, dark)), 1.5, new DashStyle([6, 4], 0)),
+                    new Point(plot.X, y), new Point(plot.Right, y));
             }
 
             var ring = new Pen(new SolidColorBrush(surface), 2);
@@ -293,10 +331,12 @@ public sealed class ProgressChart : Control
                     ChartPalette.DrawMarker(context, s.Slot, new Point(XFor(plot, p.Date), Y(p.Value)), brush, ring);
             }
 
+            DrawTargetLabels(context, series, plot, Y, ink, dark, surface);
+
             if (series.Count >= 2)
             {
                 DrawLegend(context, series, ink, dark);
-                DrawEndLabels(context, series, plot, Y, ink, dark);
+                if (ShowEndLabels(series, Bounds.Width)) DrawEndLabels(context, series, plot, Y, ink, dark);
             }
         }
 
@@ -309,14 +349,48 @@ public sealed class ProgressChart : Control
 
     private void DrawLegend(DrawingContext context, List<ChartSeries> series, IBrush ink, bool dark)
     {
-        var x = LeftAxis;
-        foreach (var s in series)
+        foreach (var (s, text, x, row) in LegendLayout(series, Bounds.Width, ink))
         {
-            ChartPalette.DrawMarker(context, s.Slot, new Point(x + 6, 17), new SolidColorBrush(ChartPalette.Series(s.Slot, dark)), null, 4.5);
-            var text = Fit(s.Label, 260, ink);
-            context.DrawText(text, new Point(x + 15, 17 - text.Height / 2));
-            x += 15 + text.Width + 16;
-            if (x > Bounds.Width - 40) break;
+            var y = 17 + row * LegendHeight;
+            ChartPalette.DrawMarker(context, s.Slot, new Point(x + 6, y), new SolidColorBrush(ChartPalette.Series(s.Slot, dark)), null, 4.5);
+            context.DrawText(text, new Point(x + 15, y - text.Height / 2));
+        }
+    }
+
+    /// <summary>
+    /// The block target's label and each own target's (marker + "target N"), just above their lines, drawn after the data on
+    /// a patch of the surface so markers can't hide them. Each goes to the left or right end of the plot, whichever has
+    /// fewer points under it; a label that would stack on one already placed is left out (its line is still drawn).
+    /// </summary>
+    private void DrawTargetLabels(DrawingContext context, List<ChartSeries> series, Rect plot, Func<double, double> y, IBrush ink,
+        bool dark, Color surface)
+    {
+        var labels = new List<(double Y, int Slot, FormattedText Text)>();
+        if (ReferenceValue is double reference && ReferenceLabel is { } label) labels.Add((y(reference), -1, Formatted(label, ink)));
+        foreach (var s in series.Where(s => s.Target is not null))
+            labels.Add((y(s.Target!.Value), s.Slot, Formatted($"target {s.Target!.Value:0}", ink)));
+
+        var points = series.SelectMany(s => s.Points.Select(p => new Point(XFor(plot, p.Date), y(p.Value)))).ToList();
+        var placed = new List<Rect>();
+        var backing = new SolidColorBrush(surface);
+        foreach (var (lineY, slot, text) in labels)
+        {
+            var width = text.Width + (slot >= 0 ? 12 : 0) + 6;
+            var top = Math.Round(lineY) - 3 - text.Height;
+            var left = new Rect(plot.X + 2, top, width, text.Height + 2);
+            var right = new Rect(plot.Right - 2 - width, top, width, text.Height + 2);
+            int Under(Rect r) => points.Count(p => r.Inflate(6).Contains(p));
+            var box = Under(right) < Under(left) ? right : left;
+            if (placed.Any(r => r.Intersects(box))) continue;
+            placed.Add(box);
+            context.FillRectangle(backing, box, 3);
+            var x = box.X + 3;
+            if (slot >= 0)
+            {
+                ChartPalette.DrawMarker(context, slot, new Point(x + 4, box.Center.Y), new SolidColorBrush(ChartPalette.Series(slot, dark)), null, 3.5);
+                x += 12;
+            }
+            context.DrawText(text, new Point(x, box.Center.Y - text.Height / 2));
         }
     }
 
