@@ -502,6 +502,22 @@ public sealed partial class SubcategoryViewModel : ObservableObject
     public int? StartBpm => _entity.StartBpm;
     public int? TargetBpm => _entity.TargetBpm;
     public string? Notes => _entity.Notes;
+
+    /// <summary>What the exercise is, in plain words (built-ins only; see <see cref="ExerciseDescriptions"/>).</summary>
+    public string? Description => ExerciseDescriptions.For(_entity.Id);
+
+    /// <summary>The item's practice note under the description ("Practice tip: …"), or alone for the user's own items.</summary>
+    public string? PracticeTip => string.IsNullOrWhiteSpace(Notes) ? null : Description is null ? Notes : $"Practice tip: {Notes}";
+
+    public bool HasAbout => Description is not null || PracticeTip is not null;
+
+    /// <summary>Hover text on the name: the description, else the note.</summary>
+    public string? AboutTip => Description ?? Notes;
+
+    /// <summary>The ⓘ panel under the name (what it is + practice tip); not remembered.</summary>
+    [ObservableProperty]
+    private bool _isAboutOpen;
+
     public string? Detail { get; }
     public bool IsPinned => _entity.Pin != PinMode.None;
     public int PinnedMinutes => _entity.PinnedMinutes ?? _entity.MinSessionMinutes;
