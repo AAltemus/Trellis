@@ -183,6 +183,42 @@ public class LooperTests
     }
 
     [Fact]
+    public void Calibration_ignores_a_full_scale_pop_before_the_first_click()
+    {
+        // A microphone that switches on with a pop: silence, then 40 ms at full scale, before the first click.
+        const int roundTrip = 9_500;
+        var probe = new LatencyProbe(Rate);
+        var history = new List<float>();
+        var input = new float[Block];
+        var output = new float[Block];
+        var popFrom = Rate / 5;
+        var popTo = popFrom + Rate / 25;
+        var heard = 0;
+        while (!probe.IsDone)
+        {
+            for (var i = 0; i < Block; i++)
+            {
+                var at = heard + i;
+                var src = at - roundTrip;
+                input[i] = src >= 0 && src < history.Count ? history[src] * 0.4f : 0f;
+                if (at >= popFrom && at < popTo) input[i] = (at & 1) == 0 ? 1f : -1f;
+            }
+            probe.Process(input, output);
+            history.AddRange(output);
+            heard += Block;
+        }
+        var result = probe.Result();
+        Assert.NotNull(result.LatencySamples);
+        Assert.InRange(result.LatencySamples!.Value, roundTrip - 2, roundTrip + 3);
+
+        // Steady noise as loud as the clicks still means "can't hear them".
+        var rnd = new Random(2);
+        var loud = new float[Rate * 4];
+        for (var i = 0; i < loud.Length; i++) loud[i] = (float)(rnd.NextDouble() - 0.5) * 0.8f;
+        Assert.Null(LatencyProbe.Analyze(loud, [Rate / 2, Rate, Rate * 3 / 2, Rate * 2, Rate * 5 / 2], Rate).LatencySamples);
+    }
+
+    [Fact]
     public void Each_layer_has_its_own_gain_and_mute_in_playback_and_mix_down()
     {
         var looper = new Looper(Rate, 120, 4, 1) { ClickEnabled = false };
