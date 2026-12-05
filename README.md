@@ -67,6 +67,8 @@ Ear trainer: chords in a key, with the round's score (dark):
   (Learning / Polishing / Maintaining) and are weighted and scheduled like any drill.
 - 78 built-in subcategories across 11 exercise categories, each with practice notes and BPM ranges where relevant.
   Add your own categories and subcategories from the library panel.
+- **ⓘ** beside each library item (and beside the timer's title) explains in plain words what the exercise is and how
+  to start, followed by its practice tip; for your own items it shows your note.
 - Any subcategory, built-in or your own, can be removed with its ✕ (asks first). Removing hides it from the library
   and the routine but deletes nothing: its practice time and progress stay, and the Progress window still lists it
   ("removed from library") while it has history. **Removed items** at the bottom of the library lists them with

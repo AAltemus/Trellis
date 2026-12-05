@@ -36,6 +36,25 @@ public sealed partial class MainWindowViewModel
     /// <summary>The selected item's time left; for one stopped early, the time Resume continues from (not 0:00).</summary>
     public string TimerRemaining => Current is null ? "--:--" : PracticeProgress.Format(Current.TimeLeftSeconds);
 
+    /// <summary>What the selected item is (its description, else the user's note for their own items).</summary>
+    public string? CurrentAbout => Current is null ? null : AboutFor(Current.Key.SubcategoryId);
+
+    public bool HasCurrentAbout => CurrentAbout is not null;
+
+    private string? AboutFor(int subcategoryId)
+    {
+        if (ExerciseDescriptions.For(subcategoryId) is { } description) return description;
+        var notes = AllSubcategories.FirstOrDefault(s => s.Id == subcategoryId)?.Notes;
+        return string.IsNullOrWhiteSpace(notes) ? null : notes;
+    }
+
+    public bool ShowCurrentAbout => IsTimerAboutOpen && HasCurrentAbout;
+
+    /// <summary>The ⓘ beside the timer title: stays open while moving between items; not remembered.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowCurrentAbout))]
+    private bool _isTimerAboutOpen;
+
     public double TimerProgress => Current?.PlayedFraction ?? 0;
 
     public string StartLabel => Current is { ElapsedSeconds: > 0 } && _timer.CanStart ? "Resume" : "Start";
@@ -248,6 +267,9 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowNotTracked));
         OnPropertyChanged(nameof(TimerTitle));
         OnPropertyChanged(nameof(TimerSubtitle));
+        OnPropertyChanged(nameof(CurrentAbout));
+        OnPropertyChanged(nameof(HasCurrentAbout));
+        OnPropertyChanged(nameof(ShowCurrentAbout));
         OnPropertyChanged(nameof(TimerRemaining));
         OnPropertyChanged(nameof(TimerProgress));
         OnPropertyChanged(nameof(StartLabel));
