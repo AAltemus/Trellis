@@ -67,7 +67,8 @@ public sealed class LatencyProbe
     /// <summary>
     /// Finds each click in <paramref name="recorded"/> (same clock as the clicks played at <paramref name="clickTimes"/>):
     /// within 350 ms after it, the first sample reaching 30 % of that window's peak, if the peak stands clear of the
-    /// noise before the first click. The latency is the median delay when at least 5 clicks agree within 1.5 ms.
+    /// background level before the first click (see <see cref="NoiseBeforeClicks"/>). The latency is the median delay
+    /// when at least 5 clicks agree within 1.5 ms.
     /// </summary>
     /// <param name="clickOnset">How far into the click its own 30 % point is (subtracted).</param>
     public static CalibrationResult Analyze(float[] recorded, IReadOnlyList<long> clickTimes, int sampleRate, int clickOnset = 0)
@@ -76,10 +77,7 @@ public sealed class LatencyProbe
         ArgumentNullException.ThrowIfNull(clickTimes);
         if (clickTimes.Count == 0) return new CalibrationResult(null, null, 0, "No clicks were played.");
 
-        var noiseEnd = (int)Math.Min(recorded.Length, Math.Max(1, clickTimes[0] - sampleRate / 20));
-        var noise = 0.0;
-        for (var i = 0; i < noiseEnd; i++) noise = Math.Max(noise, Math.Abs(recorded[i]));
-        var floor = Math.Max(0.005, noise * 4);
+        var floor = Math.Max(0.005, NoiseBeforeClicks(recorded, (int)Math.Min(recorded.Length, Math.Max(1, clickTimes[0] - sampleRate / 20)), sampleRate) * 4);
 
         var window = (int)(0.35 * sampleRate);
         var delays = new List<int>();
@@ -110,5 +108,25 @@ public sealed class LatencyProbe
 
         var ms = median * 1000.0 / sampleRate;
         return new CalibrationResult(median, ms, delays.Count, $"Round trip {ms:0.0} ms ({agreeing} of {clickTimes.Count} clicks agree).");
+    }
+
+    /// <summary>
+    /// The background level before the first click: the median of the 10 ms windows' peaks. A short pop or thump (a
+    /// microphone switching on can give a full-scale one) fills only a few windows, so it can't make every click look like
+    /// noise; steady hum or hiss fills them all and still raises the bar.
+    /// </summary>
+    private static double NoiseBeforeClicks(float[] recorded, int end, int sampleRate)
+    {
+        var size = Math.Max(1, sampleRate / 100);
+        var peaks = new List<float>();
+        for (var from = 0; from < end; from += size)
+        {
+            var peak = 0f;
+            for (var i = from; i < Math.Min(end, from + size); i++) peak = Math.Max(peak, Math.Abs(recorded[i]));
+            peaks.Add(peak);
+        }
+        if (peaks.Count == 0) return 0;
+        peaks.Sort();
+        return peaks[peaks.Count / 2];
     }
 }
