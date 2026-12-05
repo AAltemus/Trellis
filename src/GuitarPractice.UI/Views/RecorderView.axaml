@@ -195,8 +195,8 @@
     <TabItem Header="Looper">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="8" Spacing="12" Container.Name="recorderLooper" Container.Sizing="Width">
-          <TextBlock Classes="warning" IsVisible="{Binding !IsLatencyMeasured}"
-                     Text="⚠ Timing isn't calibrated, so recorded layers will land late. Calibrate once (under Timing, below) before recording layers." />
+          <TextBlock Classes="warning" IsVisible="{Binding !IsLatencySet}"
+                     Text="⚠ Timing isn't calibrated, so recorded layers will land late. Calibrate once (under Timing, below) or set it by hand before recording layers." />
           <WrapPanel IsEnabled="{Binding CanChangeLoop}">
             <TextBlock Text="Tempo" VerticalAlignment="Center" Margin="0,0,6,0" />
             <NumericUpDown Value="{Binding LooperBpm}" Minimum="30" Maximum="300" Increment="1" FormatString="0" Width="120" />
