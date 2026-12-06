@@ -118,7 +118,7 @@ public sealed partial class MainWindowViewModel
         Days.Clear();
         Warnings.Clear();
 
-        var today = Today;
+        var today = _boardToday = Today;
         foreach (var d in plan.Days)
         {
             var badge = d.TotalMinutes > d.BudgetMinutes && d.PinnedMinutes > 0 ? $"+{d.PinnedMinutes} warmup" : null;
