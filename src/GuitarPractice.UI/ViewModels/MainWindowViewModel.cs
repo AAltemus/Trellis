@@ -106,6 +106,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         _loading = false;
         Regenerate();
+        InitializeDayCheck();
     }
 
     private static readonly DayOfWeek[] MondayFirst =
@@ -314,6 +315,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void Regenerate()
     {
         if (_loading) return;
+        _boardToday = Today;
         if (IsLocked)
         {
             ShowLockedWeek();

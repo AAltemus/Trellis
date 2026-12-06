@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using GuitarPractice.Domain.Planning;
 
@@ -17,6 +18,41 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>Where the week board starts scrolled on open so today is in view (0 = left, 1 = right).</summary>
     public double TodayScrollFraction => WeekMath.BoardScrollFraction(Today.DayOfWeek);
+
+    /// <summary>The date the board was drawn for: its "Today" mark and "this week" title are fixed when the days are built.</summary>
+    private DateOnly _boardToday;
+
+    /// <summary>How often the open app checks whether the date has changed (cheap: one clock read).</summary>
+    internal static readonly TimeSpan DayCheckInterval = TimeSpan.FromMinutes(1);
+
+    private DispatcherTimer? _dayCheck;
+
+    private void InitializeDayCheck()
+    {
+        _dayCheck = new DispatcherTimer(DayCheckInterval, DispatcherPriority.Background, (_, _) => RefreshToday());
+        _dayCheck.Start();
+    }
+
+    /// <summary>
+    /// Redraws the board when the date has changed since it was drawn, so an app left open (a phone keeps it alive in
+    /// the background) doesn't keep showing yesterday as today. If the board showed the current week and the new day
+    /// is in the next week, it moves on to that week. Waits while the timer runs (that item and its day stay put);
+    /// the next check after it stops catches up. Runs every <see cref="DayCheckInterval"/> and when a phone app returns.
+    /// </summary>
+    public void RefreshToday()
+    {
+        var today = Today;
+        if (today == _boardToday || IsRunning || _loading) return;
+        var wasCurrentWeek = _weekStart == WeekMath.StartOfWeek(_boardToday);
+        if (wasCurrentWeek && _weekStart != CurrentWeekStart)
+        {
+            ShowWeek(CurrentWeekStart);
+            return;
+        }
+        RefreshNextWeek(); // "next week" is counted from the real current week
+        RefreshWeekHeader();
+        Regenerate();
+    }
 
     private int WeekOffset => (_weekStart.DayNumber - CurrentWeekStart.DayNumber) / 7;
 
