@@ -187,7 +187,7 @@
             <ItemsControl ItemsSource="{Binding Categories}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:CategoryViewModel">
-                  <Expander IsExpanded="{Binding IsExpanded}" IsVisible="{Binding IsShown}" HorizontalAlignment="Stretch"
+                  <Expander Classes="category" IsExpanded="{Binding IsExpanded}" IsVisible="{Binding IsShown}" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch" Margin="0,3">
                     <Expander.Header>
                       <StackPanel Orientation="Horizontal" Spacing="8">
@@ -370,7 +370,7 @@
 
             <StackPanel Grid.Column="1" Grid.RowSpan="3" Margin="24,0" VerticalAlignment="Center">
               <TextBlock Text="{Binding TimerRemaining}" FontSize="44" HorizontalAlignment="Right"
-                         FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" />
+                         Classes="digits" />
               <TextBlock Classes="caption" Text="{Binding DayRemaining}" HorizontalAlignment="Right"
                          IsVisible="{Binding HasSelection}" />
             </StackPanel>
@@ -426,8 +426,12 @@
         <!-- Week navigation -->
         <DockPanel Grid.Row="1" Margin="16,10,16,0">
           <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6">
-            <Button Content="◀" Command="{Binding ShowPreviousWeekCommand}" ToolTip.Tip="Previous week (Alt+Left)" />
-            <Button Content="▶" Command="{Binding ShowNextWeekCommand}" ToolTip.Tip="Next week (Alt+Right)" />
+            <Button Command="{Binding ShowPreviousWeekCommand}" ToolTip.Tip="Previous week (Alt+Left)" AutomationProperties.Name="Previous week">
+              <c:Icon Data="{StaticResource IconChevronLeft}" />
+            </Button>
+            <Button Command="{Binding ShowNextWeekCommand}" ToolTip.Tip="Next week (Alt+Right)" AutomationProperties.Name="Next week">
+              <c:Icon Data="{StaticResource IconChevronRight}" />
+            </Button>
             <TextBlock Text="{Binding WeekTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0" />
             <Button Content="Back to this week" Command="{Binding ShowThisWeekCommand}"
                     IsVisible="{Binding !IsViewingCurrentWeek}" ToolTip.Tip="Alt+Home" />

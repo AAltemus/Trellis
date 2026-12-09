@@ -78,7 +78,7 @@
 
     <Grid ColumnDefinitions="*,*,*">
       <TextBlock Text="{Binding CentsText}" FontSize="18" HorizontalAlignment="Left"
-                 FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" />
+                 Classes="digits" />
       <TextBlock Grid.Column="1" Text="{Binding HintText}" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
       <TextBlock Grid.Column="2" Text="{Binding HzText}" Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" />
     </Grid>

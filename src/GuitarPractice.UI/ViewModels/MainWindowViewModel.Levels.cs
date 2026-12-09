@@ -60,6 +60,34 @@ public sealed partial class MainWindowViewModel
 
     public bool IsFiltered => LevelFilter.Level is not null;
 
+    /// <summary>
+    /// Library search (2026-12-09; for views that offer a search field): matches an item's name, its category or its details (a
+    /// song's artist), any level, ignoring case. Not remembered. While it's set the view lists <see cref="SearchResults"/>
+    /// instead of the categories, so nothing gets expanded or collapsed by searching.
+    /// </summary>
+    [ObservableProperty]
+    private string _librarySearch = "";
+
+    partial void OnLibrarySearchChanged(string value) => RefreshSearch();
+
+    public bool IsSearching => !string.IsNullOrWhiteSpace(LibrarySearch);
+
+    public IReadOnlyList<SubcategoryViewModel> SearchResults { get; private set; } = [];
+
+    /// <summary>Re-reads <see cref="SearchResults"/> (also after the library changes while a search is on).</summary>
+    internal void RefreshSearch()
+    {
+        var text = LibrarySearch.Trim();
+        SearchResults = text.Length == 0
+            ? []
+            : Categories.SelectMany(c => c.Subcategories).Where(s => s.Matches(text)).ToList();
+        OnPropertyChanged(nameof(IsSearching));
+        OnPropertyChanged(nameof(SearchResults));
+    }
+
+    [RelayCommand]
+    private void ClearSearch() => LibrarySearch = "";
+
     private IReadOnlyList<PresetOptionViewModel>? _presets;
 
     public IReadOnlyList<PresetOptionViewModel> Presets => _presets ??= RoutinePresets.All.Select(p => new PresetOptionViewModel(this, p)).ToList();
