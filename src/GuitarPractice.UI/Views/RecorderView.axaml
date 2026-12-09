@@ -95,7 +95,7 @@
         <Button Content="{Binding RecordButtonText}" Command="{Binding ToggleRecordCommand}" MinWidth="150"
                 Foreground="White" Background="#C62828" FontWeight="SemiBold" />
         <TextBlock Text="{Binding RecordTimeText}" VerticalAlignment="Center" FontSize="16"
-                   FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" />
+                   Classes="digits" />
         <ProgressBar Minimum="0" Maximum="1" Value="{Binding InputLevel}" Width="160" Height="8" MinHeight="8"
                      VerticalAlignment="Center" IsVisible="{Binding IsRecording}" />
       </StackPanel>
@@ -129,7 +129,7 @@
       <!-- Waveform: click to seek, drag to loop -->
       <DockPanel Classes="wave narrow">
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding PositionText}" Margin="0,6,0,0"
-                   FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" />
+                   Classes="digits" />
         <c:WaveformView Peaks="{Binding Peaks}" Position="{Binding PositionFraction}"
                         LoopStart="{Binding LoopStart}" LoopEnd="{Binding LoopEnd}" LoopEnabled="{Binding IsLoopEnabled}"
                         SeekCommand="{Binding SeekCommand}" MinHeight="160" Cursor="Hand"

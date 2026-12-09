@@ -1,6 +1,241 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- App-wide styles, the same on desktop and phones (each head includes this after FluentTheme). -->
+
+  <!-- The look (2026-12-09 refresh, Trellis's own colours and a softer dark): Fluent's own keys, re-valued, so every
+       control keeps its template and states. Rounder corners, an off-white window in light and slate (#202429, not
+       black) in dark, tonal neutral buttons instead of flat gray slabs, quieter input borders, section headers (Expander)
+       without boxes (library categories opt in to header cards, below). The accent stays the head's (desktop: fixed
+       steel blue in App.axaml; phones: the OS accent). -->
+  <Styles.Resources>
+    <ResourceDictionary>
+      <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+      <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+
+      <!-- Icons (24×24, drawn as strokes by Controls/Icon): used instead of ◀ ▶ ▴ text, which every font draws differently. -->
+      <StreamGeometry x:Key="IconChevronLeft">M15,5 L8,12 L15,19</StreamGeometry>
+      <StreamGeometry x:Key="IconChevronRight">M9,5 L16,12 L9,19</StreamGeometry>
+      <StreamGeometry x:Key="IconChevronUp">M5,15 L12,8 L19,15</StreamGeometry>
+      <StreamGeometry x:Key="IconChevronDown">M5,9 L12,16 L19,9</StreamGeometry>
+      <StreamGeometry x:Key="IconCalendar">M5,5 L19,5 Q21,5 21,7 L21,19 Q21,21 19,21 L5,21 Q3,21 3,19 L3,7 Q3,5 5,5 Z M3,10 L21,10 M8,3 L8,7 M16,3 L16,7</StreamGeometry>
+      <StreamGeometry x:Key="IconList">M9,6 L20,6 M9,12 L20,12 M9,18 L20,18 M4,6 L4.5,6 M4,12 L4.5,12 M4,18 L4.5,18</StreamGeometry>
+      <StreamGeometry x:Key="IconGrid">M5,4 L9,4 Q10,4 10,5 L10,9 Q10,10 9,10 L5,10 Q4,10 4,9 L4,5 Q4,4 5,4 Z M15,4 L19,4 Q20,4 20,5 L20,9 Q20,10 19,10 L15,10 Q14,10 14,9 L14,5 Q14,4 15,4 Z M5,14 L9,14 Q10,14 10,15 L10,19 Q10,20 9,20 L5,20 Q4,20 4,19 L4,15 Q4,14 5,14 Z M15,14 L19,14 Q20,14 20,15 L20,19 Q20,20 19,20 L15,20 Q14,20 14,19 L14,15 Q14,14 15,14 Z</StreamGeometry>
+
+      <StreamGeometry x:Key="IconCheck">M5,12.5 L10,17 L19,7</StreamGeometry>
+      <StreamGeometry x:Key="IconPlay">M8,5 L19,12 L8,19 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconSearch">M17,11 A6,6 0 1 1 5,11 A6,6 0 1 1 17,11 Z M15.5,15.5 L20,20</StreamGeometry>
+      <StreamGeometry x:Key="IconPlus">M12,5 L12,19 M5,12 L19,12</StreamGeometry>
+      <StreamGeometry x:Key="IconClose">M6,6 L18,18 M18,6 L6,18</StreamGeometry>
+      <StreamGeometry x:Key="IconLock">M6,11 L18,11 Q19,11 19,12 L19,20 Q19,21 18,21 L6,21 Q5,21 5,20 L5,12 Q5,11 6,11 Z M8,11 L8,7 A4,4 0 0 1 16,7 L16,11</StreamGeometry>
+      <StreamGeometry x:Key="IconMetronome">M9.5,3 L14.5,3 L19,21 L5,21 Z M12,17 L17,7 M7,15 L17,15</StreamGeometry>
+      <StreamGeometry x:Key="IconTuningFork">M9,3 L9,10 A3,3 0 0 0 15,10 L15,3 M12,13 L12,21</StreamGeometry>
+      <StreamGeometry x:Key="IconMic">M12,3 A3,3 0 0 1 15,6 L15,12 A3,3 0 0 1 9,12 L9,6 A3,3 0 0 1 12,3 Z M5,11 A7,7 0 0 0 19,11 M12,18 L12,21</StreamGeometry>
+      <StreamGeometry x:Key="IconEar">M7,9 A5,5 0 0 1 17,9 C17,13 13,13 13,17 A3,3 0 0 1 7,17 M10,9 A2,2 0 0 1 14,9</StreamGeometry>
+      <StreamGeometry x:Key="IconDrum">M4,8 A8,3 0 1 1 20,8 A8,3 0 1 1 4,8 Z M4,8 L4,16 A8,3 0 0 0 20,16 L20,8</StreamGeometry>
+      <StreamGeometry x:Key="IconMusic">M9,18 L9,5 L19,3 L19,16 M9,18 A2.5,2.5 0 1 1 4,18 A2.5,2.5 0 1 1 9,18 Z M19,16 A2.5,2.5 0 1 1 14,16 A2.5,2.5 0 1 1 19,16 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconChart">M4,4 L4,20 L20,20 M7,15 L11,10 L14,13 L19,7</StreamGeometry>
+      <StreamGeometry x:Key="IconSliders">M4,7 L20,7 M4,17 L20,17 M9,4 L9,10 M15,14 L15,20</StreamGeometry>
+      <StreamGeometry x:Key="IconSparkle">M12,3 L14,10 L21,12 L14,14 L12,21 L10,14 L3,12 L10,10 Z</StreamGeometry>
+
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#F7F8FA" />
+          <SolidColorBrush x:Key="SystemRegionBrush" Color="#F7F8FA" />
+          <SolidColorBrush x:Key="TrellisDividerBrush" Color="#1F1B2733" />
+          <SolidColorBrush x:Key="TrellisSurfaceBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TrellisRaisedBrush" Color="#E5EAF0" />
+          <SolidColorBrush x:Key="TrellisScrimBrush" Color="#66000000" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FFFFFF" />
+
+          <SolidColorBrush x:Key="ButtonBackground" Color="#E5EAF0" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#DAE1E9" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#CDD6E0" />
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#EDF0F3" />
+          <SolidColorBrush x:Key="ButtonForeground" Color="#1B2733" />
+          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#1B2733" />
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#1B2733" />
+          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#9AA4AF" />
+          <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+
+          <SolidColorBrush x:Key="RepeatButtonBackground" Color="#E5EAF0" />
+          <SolidColorBrush x:Key="RepeatButtonBackgroundPointerOver" Color="#DAE1E9" />
+          <SolidColorBrush x:Key="RepeatButtonBackgroundPressed" Color="#CDD6E0" />
+          <SolidColorBrush x:Key="RepeatButtonBackgroundDisabled" Color="#EDF0F3" />
+          <SolidColorBrush x:Key="RepeatButtonForeground" Color="#1B2733" />
+          <SolidColorBrush x:Key="RepeatButtonForegroundDisabled" Color="#9AA4AF" />
+          <SolidColorBrush x:Key="RepeatButtonBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="RepeatButtonBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="RepeatButtonBorderBrushPressed" Color="Transparent" />
+          <SolidColorBrush x:Key="RepeatButtonBorderBrushDisabled" Color="Transparent" />
+
+          <SolidColorBrush x:Key="ToggleButtonBackground" Color="#E5EAF0" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#DAE1E9" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#CDD6E0" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="#EDF0F3" />
+          <SolidColorBrush x:Key="ToggleButtonForeground" Color="#1B2733" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#1B2733" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#1B2733" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#9AA4AF" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="Transparent" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushDisabled" Color="Transparent" />
+
+          <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#EDF0F3" />
+          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#CBD2DA" />
+          <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#AEB8C3" />
+          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#E1E5EA" />
+          <SolidColorBrush x:Key="TextControlButtonBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="TextControlButtonBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="TextControlButtonBorderBrushPressed" Color="Transparent" />
+
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#F0F3F6" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#EDF0F3" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#CBD2DA" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#AEB8C3" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#AEB8C3" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#E1E5EA" />
+
+          <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#12808080" />
+          <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#20808080" />
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="Transparent" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#202429" />
+          <SolidColorBrush x:Key="SystemRegionBrush" Color="#202429" />
+          <SolidColorBrush x:Key="TrellisDividerBrush" Color="#3A4048" />
+          <SolidColorBrush x:Key="TrellisSurfaceBrush" Color="#2A2F35" />
+          <SolidColorBrush x:Key="TrellisRaisedBrush" Color="#323840" />
+          <SolidColorBrush x:Key="TrellisScrimBrush" Color="#80000000" />
+          <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#E4E7EB" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#2A2F35" />
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#2A2F35" />
+
+          <SolidColorBrush x:Key="ButtonBackground" Color="#323840" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#3A414A" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#444B55" />
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#30353C" />
+          <SolidColorBrush x:Key="ButtonForeground" Color="#E4E7EB" />
+          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#E4E7EB" />
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#E4E7EB" />
+          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#6B737D" />
+          <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+
+          <SolidColorBrush x:Key="RepeatButtonBackground" Color="#323840" />
+          <SolidColorBrush x:Key="RepeatButtonBackgroundPointerOver" Color="#3A414A" />
+          <SolidColorBrush x:Key="RepeatButtonBackgroundPressed" Color="#444B55" />
+          <SolidColorBrush x:Key="RepeatButtonBackgroundDisabled" Color="#30353C" />
+          <SolidColorBrush x:Key="RepeatButtonForeground" Color="#E4E7EB" />
+          <SolidColorBrush x:Key="RepeatButtonForegroundDisabled" Color="#6B737D" />
+          <SolidColorBrush x:Key="RepeatButtonBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="RepeatButtonBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="RepeatButtonBorderBrushPressed" Color="Transparent" />
+          <SolidColorBrush x:Key="RepeatButtonBorderBrushDisabled" Color="Transparent" />
+
+          <SolidColorBrush x:Key="ToggleButtonBackground" Color="#323840" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#3A414A" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#444B55" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="#30353C" />
+          <SolidColorBrush x:Key="ToggleButtonForeground" Color="#E4E7EB" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#E4E7EB" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#E4E7EB" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#6B737D" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="Transparent" />
+          <SolidColorBrush x:Key="ToggleButtonBorderBrushDisabled" Color="Transparent" />
+
+          <SolidColorBrush x:Key="TextControlBackground" Color="#2A2F35" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#2E3339" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#2A2F35" />
+          <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#262A30" />
+          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#3E454E" />
+          <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#56606B" />
+          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#30353C" />
+          <SolidColorBrush x:Key="TextControlButtonBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="TextControlButtonBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="TextControlButtonBorderBrushPressed" Color="Transparent" />
+
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#2A2F35" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#2E3339" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#323840" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#262A30" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#3E454E" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#56606B" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#56606B" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#30353C" />
+
+          <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#12808080" />
+          <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#20808080" />
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent" />
+          <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="Transparent" />
+
+          <!-- On dark, the accent is a light shade: dark text on it reads better than white (white on #6B90B6 ≈ 3.3:1). -->
+          <SolidColorBrush x:Key="AccentButtonForeground" Color="#0F1E2D" />
+          <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#0F1E2D" />
+          <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#0F1E2D" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#0F1E2D" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#0F1E2D" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#0F1E2D" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <!-- Check boxes keep small corners (ControlCornerRadius 8 would make the 20 px box a circle). -->
+  <!-- Library categories (2026-12-09): each section header is a rounded card so it reads as a header; an open
+       section's items sit plainly under it. Views opt in with Classes="category". -->
+  <Style Selector="Expander.category /template/ ToggleButton#ExpanderHeader">
+    <Setter Property="Background" Value="{DynamicResource TrellisSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TrellisDividerBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+  </Style>
+  <!-- Fluent's hover/press colours would drop the card's border and turn the fill see-through: keep the card, one
+       step raised. -->
+  <Style Selector="Expander.category /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#ToggleButtonBackground">
+    <Setter Property="Background" Value="{DynamicResource TrellisRaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TrellisDividerBrush}" />
+  </Style>
+  <Style Selector="Expander.category /template/ ToggleButton#ExpanderHeader:pressed /template/ Border#ToggleButtonBackground">
+    <Setter Property="Background" Value="{DynamicResource TrellisRaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TrellisDividerBrush}" />
+  </Style>
+
+  <Style Selector="CheckBox">
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <!-- Icon-only buttons (Controls/Icon inside): no fill until hovered or pressed, round. -->
+  <Style Selector="Button.icon">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="9" />
+    <Setter Property="CornerRadius" Value="20" />
+  </Style>
+  <!-- Big numbers (timer, BPM, record time): the UI font with tabular digits, so they don't jiggle as they change. -->
+  <Style Selector="TextBlock.digits">
+    <Setter Property="FontFeatures" Value="+tnum" />
+  </Style>
   <Style Selector="TextBlock.caption">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Opacity" Value="0.7" />

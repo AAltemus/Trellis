@@ -232,6 +232,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var vm = new SubcategoryViewModel(this, category, entity, tuningName, weight: 0);
         category.Subcategories.Add(vm);
         vm.Weight = 5; // new items join the routine at a neutral weight; saves + regenerates
+        if (IsSearching) RefreshSearch();
         return vm;
     }
 
@@ -267,6 +268,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             RemovedCategories.Add(new RemovedCategoryViewModel(this, c.Id, c.Name, c.Subcategories.Count));
         RemovedCount = RemovedItems.Count + RemovedCategories.Count;
         HasRemovedItems = RemovedCount > 0;
+        if (IsSearching) RefreshSearch();
     }
 
     /// <summary>Removes a category (and its items) from the library and the routine; history is kept.</summary>
@@ -557,6 +559,12 @@ public sealed partial class SubcategoryViewModel : ObservableObject
     public bool IsShown => _main.LevelFilter.Level is not { } level || Level is null || Level == level || WeightValue > 0;
 
     internal void RefreshShown() => OnPropertyChanged(nameof(IsShown));
+
+    /// <summary>The library search (<see cref="MainWindowViewModel.LibrarySearch"/>): name, category or details contain <paramref name="text"/>.</summary>
+    public bool Matches(string text) =>
+        DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase)
+        || Owner.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
+        || (Detail?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false);
 
     public bool IsPinned => _entity.Pin != PinMode.None;
     public int PinnedMinutes => _entity.PinnedMinutes ?? _entity.MinSessionMinutes;
