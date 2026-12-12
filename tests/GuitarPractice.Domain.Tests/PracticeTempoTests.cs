@@ -13,7 +13,7 @@ public class PracticeTempoTests
         [
             new ProgressDay(Today.AddDays(-3), 600, [Ex("Rolling sweeps", 80), Ex("Trills", 150)], null, null),
             new ProgressDay(Today.AddDays(-1), 600, [Ex("Rolling sweeps", 90), Ex("Scale", 120, NoteValue.Eighths)], null, null),
-        ], 60, blockTarget, Today, targets);
+        ], blockTarget, Today, targets);
 
     [Fact]
     public void Without_lines_today_it_continues_the_most_recently_logged_exercise()
@@ -67,7 +67,7 @@ public class PracticeTempoTests
     [Fact]
     public void An_empty_block_has_no_exercise_and_uses_the_block_tempos()
     {
-        var empty = ProgressStats.Summarize([], null, null, Today);
+        var empty = ProgressStats.Summarize([], null, Today);
 
         Assert.Equal(new TempoPlan(null, null, 60, 100), PracticeTempo.Plan(empty, [], 60, 100));
         Assert.Equal(new TempoPlan(null, null, null, 100), PracticeTempo.Plan(empty, [], null, 100));

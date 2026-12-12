@@ -21,6 +21,7 @@ public sealed record ProgressDay(DateOnly Date, int SecondsPractised, IReadOnlyL
 /// <see cref="Slot"/> is the order the current exercise was first logged in this block (0-based) among the block's current
 /// exercises (removed runs don't count and get -1); it changes only when an earlier exercise is removed, so a
 /// chart can colour by it and an exercise keeps its colour.
+/// <see cref="TargetFraction"/> is best BPM / target BPM, at most 1 (null without a tempo or a target).
 /// </summary>
 public sealed record ExerciseProgress(
     string Key,
@@ -91,7 +92,7 @@ public static class ProgressStats
     /// <param name="targetBpm">The block's target; used for exercises without their own.</param>
     /// <param name="exerciseTargets">The user's own targets by <see cref="ExerciseKey"/>.</param>
     public static ProgressSummary Summarize(
-        IEnumerable<ProgressDay> history, int? startBpm, int? targetBpm, DateOnly today,
+        IEnumerable<ProgressDay> history, int? targetBpm, DateOnly today,
         IReadOnlyDictionary<string, int>? exerciseTargets = null)
     {
         ArgumentNullException.ThrowIfNull(history);
@@ -124,12 +125,8 @@ public static class ProgressStats
             var best = bpms.Count > 0 ? bpms.Max(b => b.Bpm) : (int?)null;
             var own = exerciseTargets is not null && exerciseTargets.TryGetValue(key, out var ownTarget) ? ownTarget : (int?)null;
             var effectiveTarget = own ?? targetBpm;
-            double? fraction = null;
-            if (best is int b && effectiveTarget is int target)
-            {
-                var from = startBpm ?? bpms[0].Bpm;
-                fraction = target > from ? Math.Clamp((b - from) / (double)(target - from), 0, 1) : (b >= target ? 1 : 0);
-            }
+            // Best as a share of the target itself ("58 % of 140"), not of the way there from a start tempo.
+            double? fraction = best is int b && effectiveTarget is int target and > 0 ? Math.Min(b / (double)target, 1) : null;
             // One point per day for charts: the day's best for this exercise.
             var history = bpms.GroupBy(x => x.Date).Select(g => (g.Key, g.Max(x => x.Bpm))).OrderBy(x => x.Key).ToList();
             return new ExerciseProgress(

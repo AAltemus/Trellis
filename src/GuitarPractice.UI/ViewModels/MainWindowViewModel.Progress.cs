@@ -117,8 +117,7 @@ public sealed partial class MainWindowViewModel
             ProgressHint = "";
             return;
         }
-        var exercise = CurrentExercise;
-        var summary = ProgressStats.Summarize(_progressStore.History(entry.Key.SubcategoryId), exercise?.StartBpm,
+        var summary = ProgressStats.Summarize(_progressStore.History(entry.Key.SubcategoryId),
             _progressStore.BlockTarget(entry.Key.SubcategoryId), Today, _progressStore.Targets(entry.Key.SubcategoryId));
         ProgressHint = FormatHint(summary, _progressStore.BlockTarget(entry.Key.SubcategoryId));
     }
@@ -185,7 +184,7 @@ public sealed partial class MainWindowViewModel
         if (Current is not { } entry) return;
         var id = entry.Key.SubcategoryId;
         var blockTarget = _progressStore.BlockTarget(id);
-        var summary = ProgressStats.Summarize(_progressStore.History(id), CurrentExercise?.StartBpm, blockTarget, Today,
+        var summary = ProgressStats.Summarize(_progressStore.History(id), blockTarget, Today,
             _progressStore.Targets(id));
         var plan = PracticeTempo.Plan(summary, LogExercises.ToLogs(), CurrentExercise?.StartBpm, blockTarget);
 

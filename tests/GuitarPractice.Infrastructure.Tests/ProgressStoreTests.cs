@@ -199,7 +199,7 @@ public sealed class ProgressStoreTests : IDisposable
         Assert.Equal(2, _store.RenameExercise(_block, "Sweeps", NoteValue.Sixteenths, "arpeggio  SWEEPS"));
         Assert.All(_store.History(_block).SelectMany(d => d.Exercises), x => Assert.Equal("Arpeggio sweeps", x.Name)); // its spelling
 
-        var s = ProgressStats.Summarize(_store.History(_block), null, null, Monday.AddDays(1), _store.Targets(_block));
+        var s = ProgressStats.Summarize(_store.History(_block), null, Monday.AddDays(1), _store.Targets(_block));
         var merged = Assert.Single(s.Exercises);
         Assert.Equal((100, 3, 150), (merged.BestBpm!.Value, merged.TimesLogged, merged.TargetBpm!.Value)); // 3 lines; its target kept
         Assert.Single(_store.Targets(_block));
@@ -225,7 +225,7 @@ public sealed class ProgressStoreTests : IDisposable
 
         // Logging the name again starts a new run; removing that one makes run 2.
         _store.Save(Monday.AddDays(3), _block, [Ex("Rolling sweeps", 60)], null, null);
-        var s = ProgressStats.Summarize(_store.History(_block), null, null, Monday.AddDays(3), _store.Targets(_block));
+        var s = ProgressStats.Summarize(_store.History(_block), null, Monday.AddDays(3), _store.Targets(_block));
         var fresh = s.Exercises.Single(e => e.Name == "Rolling sweeps");
         Assert.Equal((60, 1, 140), (fresh.BestBpm!.Value, fresh.TimesLogged, fresh.TargetBpm!.Value)); // own target kept
         Assert.Equal((90, 1), (s.Removed.Single().BestBpm!.Value, s.Removed.Single().RemovedRun!.Value));

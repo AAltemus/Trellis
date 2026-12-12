@@ -14,7 +14,7 @@ public class ProgressStatsTests
     [Fact]
     public void Empty_history_has_no_numbers()
     {
-        var s = ProgressStats.Summarize([], 60, 120, Today);
+        var s = ProgressStats.Summarize([], 120, Today);
         Assert.Empty(s.Exercises);
         Assert.Null(s.Latest);
         Assert.Equal((null, 0, 0, 0), (s.RecentRating, s.Streak, s.MinutesThisWeek, s.DaysPractised));
@@ -30,13 +30,13 @@ public class ProgressStatsTests
             Day(2, exercises: [Ex(" 3NPS  scale ", 95), Ex("String skipping", 96, NoteValue.Eighths)]),
         };
 
-        var s = ProgressStats.Summarize(history, startBpm: 60, targetBpm: 160, Today);
+        var s = ProgressStats.Summarize(history, targetBpm: 160, Today);
 
         Assert.Equal(2, s.Exercises.Count);
         var scale = s.Exercises[0];
         Assert.Equal((0, 100, 95, 3), (scale.Slot, scale.BestBpm, scale.LatestBpm, scale.TimesLogged)); // name normalised
         Assert.Equal("3NPS  scale", scale.Name);                    // the latest spelling, trimmed
-        Assert.Equal(0.4, scale.TargetFraction!.Value, 6);          // (100 − 60) / (160 − 60)
+        Assert.Equal(100 / 160.0, scale.TargetFraction!.Value, 6);  // best / target
         Assert.Equal([Today.AddDays(-10), Today.AddDays(-5), Today.AddDays(-2)], scale.BpmHistory.Select(h => h.Date));
 
         var skipping = s.Exercises[1];
@@ -50,7 +50,7 @@ public class ProgressStatsTests
     {
         var s = ProgressStats.Summarize(
             [Day(3, exercises: [Ex("Scale", 160, NoteValue.Eighths)]), Day(1, exercises: [Ex("scale", 110, NoteValue.Sixteenths)])],
-            null, null, Today);
+            null, Today);
 
         Assert.Equal(2, s.Exercises.Count);
         Assert.Equal([160, 110], s.Exercises.Select(e => e.BestBpm!.Value));
@@ -62,8 +62,8 @@ public class ProgressStatsTests
         var early = new[] { Day(9, exercises: [Ex("A", 90)]), Day(8, exercises: [Ex("B", 90)]) };
         var later = early.Append(Day(1, exercises: [Ex("C", 100), Ex("A", 120)])).ToArray();
 
-        var before = ProgressStats.Summarize(early, null, null, Today).Exercises.ToDictionary(e => e.Name, e => e.Slot);
-        var after = ProgressStats.Summarize(later, null, null, Today).Exercises.ToDictionary(e => e.Name, e => e.Slot);
+        var before = ProgressStats.Summarize(early, null, Today).Exercises.ToDictionary(e => e.Name, e => e.Slot);
+        var after = ProgressStats.Summarize(later, null, Today).Exercises.ToDictionary(e => e.Name, e => e.Slot);
 
         Assert.Equal(before["A"], after["A"]);
         Assert.Equal(before["B"], after["B"]);
@@ -73,18 +73,28 @@ public class ProgressStatsTests
     [Fact]
     public void Chart_history_keeps_one_point_per_day_the_best()
     {
-        var s = ProgressStats.Summarize([Day(1, exercises: [Ex("Lick", 100), Ex("lick", 108)])], null, null, Today);
+        var s = ProgressStats.Summarize([Day(1, exercises: [Ex("Lick", 100), Ex("lick", 108)])], null, Today);
         Assert.Equal([(Today.AddDays(-1), 108)], s.Exercises[0].BpmHistory);
         Assert.Equal(2, s.Exercises[0].TimesLogged);
     }
 
     [Fact]
-    public void Without_a_start_bpm_the_first_logged_bpm_is_the_baseline_and_fraction_is_clamped()
+    public void The_target_fraction_is_the_best_bpm_over_the_target_up_to_1()
     {
-        Assert.Equal(0.5, ProgressStats.Summarize([Day(9, exercises: [Ex("X", 90)]), Day(1, exercises: [Ex("X", 120)])], null, 150, Today)
+        // Logged once each: how far along is best / target, whatever tempo the block starts at.
+        double Fraction(int bpm, int target) =>
+            ProgressStats.Summarize([Day(1, exercises: [Ex("X", bpm)])], target, Today).Exercises[0].TargetFraction!.Value;
+        Assert.Equal(81 / 140.0, Fraction(81, 140), 6);
+        Assert.Equal(60 / 140.0, Fraction(60, 140), 6);
+        Assert.Equal(105 / 120.0, Fraction(105, 120), 6);
+        Assert.Equal(1, Fraction(160, 160));
+        Assert.Equal(1, Fraction(200, 160));
+
+        // The best counts, not the first or the latest.
+        Assert.Equal(120 / 150.0, ProgressStats.Summarize(
+                [Day(9, exercises: [Ex("X", 90)]), Day(5, exercises: [Ex("X", 120)]), Day(1, exercises: [Ex("X", 100)])], 150, Today)
             .Exercises[0].TargetFraction!.Value, 6);
-        Assert.Equal(1, ProgressStats.Summarize([Day(1, exercises: [Ex("X", 200)])], 60, 160, Today).Exercises[0].TargetFraction);
-        Assert.Null(ProgressStats.Summarize([Day(1, exercises: [Ex("X", 100)])], 60, null, Today).Exercises[0].TargetFraction);
+        Assert.Null(ProgressStats.Summarize([Day(1, exercises: [Ex("X", 100)])], null, Today).Exercises[0].TargetFraction);
     }
 
     [Fact]
@@ -93,21 +103,21 @@ public class ProgressStatsTests
         var history = new[] { Day(2, exercises: [Ex("Rolling sweeps", 100), Ex("Non-rolling sweeps", 100)]) };
         var own = new Dictionary<string, int> { [ProgressStats.ExerciseKey(" rolling  SWEEPS ", NoteValue.Sixteenths)] = 140 };
 
-        var s = ProgressStats.Summarize(history, startBpm: 60, targetBpm: 180, Today, own);
+        var s = ProgressStats.Summarize(history, targetBpm: 180, Today, own);
 
         var rolling = s.Exercises.Single(e => e.Name == "Rolling sweeps");
         Assert.Equal((140, true), (rolling.TargetBpm, rolling.HasOwnTarget));
-        Assert.Equal(0.5, rolling.TargetFraction!.Value, 6);      // (100 − 60) / (140 − 60)
+        Assert.Equal(100 / 140.0, rolling.TargetFraction!.Value, 6);
         var other = s.Exercises.Single(e => e.Name == "Non-rolling sweeps");
         Assert.Equal((180, false), (other.TargetBpm, other.HasOwnTarget));
-        Assert.Equal(1 / 3.0, other.TargetFraction!.Value, 6);    // (100 − 60) / (180 − 60)
+        Assert.Equal(100 / 180.0, other.TargetFraction!.Value, 6);
     }
 
     [Fact]
     public void An_exercise_target_works_without_a_block_target()
     {
         var own = new Dictionary<string, int> { [ProgressStats.ExerciseKey("Lick", NoteValue.Eighths)] = 200 };
-        var e = ProgressStats.Summarize([Day(1, exercises: [Ex("Lick", 150, NoteValue.Eighths)])], null, null, Today, own).Exercises.Single();
+        var e = ProgressStats.Summarize([Day(1, exercises: [Ex("Lick", 150, NoteValue.Eighths)])], null, Today, own).Exercises.Single();
         Assert.Equal((200, true), (e.TargetBpm, e.HasOwnTarget));
         Assert.NotNull(e.TargetFraction);
     }
@@ -115,7 +125,7 @@ public class ProgressStatsTests
     [Fact]
     public void Exercises_without_a_bpm_are_listed_but_have_no_tempo()
     {
-        var e = ProgressStats.Summarize([Day(1, exercises: [Ex("Chord changes", null, null)])], 60, 120, Today).Exercises.Single();
+        var e = ProgressStats.Summarize([Day(1, exercises: [Ex("Chord changes", null, null)])], 120, Today).Exercises.Single();
         Assert.Equal(("Chord changes", (int?)null, (double?)null, 1), (e.Label, e.BestBpm, e.TargetFraction, e.TimesLogged));
         Assert.Empty(e.BpmHistory);
     }
@@ -124,23 +134,23 @@ public class ProgressStatsTests
     public void Recent_rating_averages_the_last_five_rated_days()
     {
         var history = new[] { Day(9, rating: 1), Day(8, rating: 1), Day(6, rating: 3), Day(5, rating: 4), Day(4, rating: 4), Day(2, rating: 5), Day(1, rating: 4) };
-        Assert.Equal(4.0, ProgressStats.Summarize(history, null, null, Today).RecentRating!.Value, 6);
+        Assert.Equal(4.0, ProgressStats.Summarize(history, null, Today).RecentRating!.Value, 6);
     }
 
     [Fact]
     public void Streak_counts_consecutive_active_days_ending_today_or_yesterday()
     {
         var history = new[] { Day(1, minutes: 10), Day(2, minutes: 5), Day(3, exercises: [Ex("X", 90)]), Day(4, notes: "felt stiff"), Day(6, minutes: 20) };
-        Assert.Equal(4, ProgressStats.Summarize(history, null, null, Today).Streak);
-        Assert.Equal(5, ProgressStats.Summarize(history.Append(Day(0, minutes: 15)), null, null, Today).Streak);
-        Assert.Equal(0, ProgressStats.Summarize([Day(2, minutes: 10)], null, null, Today).Streak);
+        Assert.Equal(4, ProgressStats.Summarize(history, null, Today).Streak);
+        Assert.Equal(5, ProgressStats.Summarize(history.Append(Day(0, minutes: 15)), null, Today).Streak);
+        Assert.Equal(0, ProgressStats.Summarize([Day(2, minutes: 10)], null, Today).Streak);
     }
 
     [Fact]
     public void Minutes_this_week_last_28_days_and_days_practised()
     {
         var history = new[] { Day(0, minutes: 10), Day(4, minutes: 20), Day(5, minutes: 30), Day(27, minutes: 40), Day(28, minutes: 50), Day(3, exercises: [Ex("X", 100)]) };
-        var s = ProgressStats.Summarize(history, null, null, Today);
+        var s = ProgressStats.Summarize(history, null, Today);
 
         Assert.Equal(30, s.MinutesThisWeek);
         Assert.Equal(100, s.MinutesLast28Days);
@@ -151,7 +161,7 @@ public class ProgressStatsTests
     [Fact]
     public void Future_days_are_ignored()
     {
-        var s = ProgressStats.Summarize([Day(-3, minutes: 30, exercises: [Ex("X", 200)])], null, null, Today);
+        var s = ProgressStats.Summarize([Day(-3, minutes: 30, exercises: [Ex("X", 200)])], null, Today);
         Assert.Empty(s.Exercises);
         Assert.Equal(0, s.MinutesThisWeek);
     }
@@ -167,7 +177,7 @@ public class ProgressStatsTests
             Day(2, exercises: [Ex("sweeps", 60), Ex("Fives", 70, NoteValue.Quintuplets)]), // re-added: a fresh run
         };
 
-        var s = ProgressStats.Summarize(history, 60, 160, Today);
+        var s = ProgressStats.Summarize(history, 160, Today);
 
         Assert.Equal(["Trills", "Legato", "sweeps", "Fives"], s.Exercises.Select(e => e.Name));
         Assert.Equal([0, 1, 2, 3], s.Exercises.Select(e => e.Slot));                  // slots among current exercises only
