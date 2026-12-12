@@ -32,6 +32,9 @@ public sealed partial class ExerciseRowViewModel(Subcategory subcategory, string
 
     [ObservableProperty]
     private DateOnly? _lastActivity;
+
+    /// <summary>Summary and last activity have been read; afterwards only a change to the block's history re-reads them.</summary>
+    internal bool IsSummaryLoaded { get; set; }
 }
 
 /// <summary>
@@ -135,7 +138,7 @@ public sealed partial class TrackedCategoryViewModel : ObservableObject
         Id = category.Id;
         Name = category.Name;
         Blocks = [.. category.Subcategories.Select(s => new TrackedBlockViewModel(tracking, this, s.Id, s.DisplayName))];
-        Reload();
+        Reload(tracking.Load());
     }
 
     public int Id { get; }
@@ -153,10 +156,9 @@ public sealed partial class TrackedCategoryViewModel : ObservableObject
         if (!_reloading) _tracking.SetCategory(Id, value);
     }
 
-    internal void Reload()
+    internal void Reload(ProgressTrackingSettings s)
     {
         _reloading = true;
-        var s = _tracking.Load();
         IsTracked = !(s.ExcludedCategories?.Contains(Id) ?? false);
         foreach (var b in Blocks) b.Reload(s);
         _reloading = false;
@@ -388,7 +390,8 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
 
     private void OnTrackingChanged(object? sender, EventArgs e)
     {
-        foreach (var c in TrackedCategories) c.Reload();
+        var tracked = _tracking.Load();
+        foreach (var c in TrackedCategories) c.Reload(tracked);
         RefreshKeepingSelection();
     }
 
@@ -478,22 +481,33 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
             LoadExercise(selectDate: EditDate is { } d ? DateOnly.FromDateTime(d) : Today, keepStatus: true);
     }
 
+    /// <summary>
+    /// Shows the tracked blocks, latest activity first. Changes the list in place and reads a block's history only the
+    /// first time it's listed: refilling the list dropped the selection, which rebuilt the whole detail side, and
+    /// re-reading every block made each tap in "What's tracked" take seconds on a tablet.
+    /// </summary>
     private void RefreshList()
     {
         var withHistory = _store.SubcategoriesWithHistory();
-        Exercises.Clear();
         var tracked = _tracking.Load();
         bool IsTracked(ExerciseRowViewModel r) =>
             !(tracked.ExcludedCategories?.Contains(r.CategoryId) ?? false) && !(tracked.ExcludedBlocks?.Contains(r.Id) ?? false);
-        foreach (var row in _allRows.Where(IsTracked)
-                     .Where(r => withHistory.Contains(r.Id) || (!r.IsRemovedFromLibrary && (ShowAllExercises || _inRoutine.Contains(r.Id)))))
+        var rows = _allRows.Where(IsTracked)
+            .Where(r => withHistory.Contains(r.Id) || (!r.IsRemovedFromLibrary && (ShowAllExercises || _inRoutine.Contains(r.Id))))
+            .ToList();
+        foreach (var row in rows.Where(r => !r.IsSummaryLoaded)) UpdateRowSummary(row);
+
+        var ordered = rows.OrderByDescending(r => r.LastActivity ?? DateOnly.MinValue).ToList();
+        var keep = ordered.ToHashSet();
+        for (var i = Exercises.Count - 1; i >= 0; i--)
+            if (!keep.Contains(Exercises[i])) Exercises.RemoveAt(i);
+        for (var i = 0; i < ordered.Count; i++)
         {
-            UpdateRowSummary(row);
-            Exercises.Add(row);
+            if (i < Exercises.Count && ReferenceEquals(Exercises[i], ordered[i])) continue;
+            var at = Exercises.IndexOf(ordered[i]);
+            if (at >= 0) Exercises.Move(at, i); // its last activity changed since the list was built
+            else Exercises.Insert(i, ordered[i]);
         }
-        var ordered = Exercises.OrderByDescending(r => r.LastActivity ?? DateOnly.MinValue).ToList();
-        Exercises.Clear();
-        foreach (var row in ordered) Exercises.Add(row);
     }
 
     private void UpdateRowSummary(ExerciseRowViewModel row)
@@ -506,6 +520,7 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
         if (s.Exercises.Count > 0) parts.Add($"{s.Exercises.Count} exercise{(s.Exercises.Count == 1 ? "" : "s")}");
         if (s.MinutesLast28Days > 0) parts.Add($"{s.MinutesLast28Days} min/4 wk");
         row.Summary = parts.Count > 0 ? string.Join(" · ", parts) : "no history yet";
+        row.IsSummaryLoaded = true;
     }
 
     private void LoadExercise(DateOnly selectDate, bool keepStatus = false)
