@@ -499,7 +499,7 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     private void UpdateRowSummary(ExerciseRowViewModel row)
     {
         var history = _store.History(row.Id);
-        var s = ProgressStats.Summarize(history, row.StartBpm, row.TargetBpm, Today, _store.Targets(row.Id));
+        var s = ProgressStats.Summarize(history, row.TargetBpm, Today, _store.Targets(row.Id));
         row.LastActivity = history.Where(d => d.HasActivity && d.Date <= Today).Select(d => (DateOnly?)d.Date).LastOrDefault();
         var parts = new List<string>();
         if (row.LastActivity is DateOnly last) parts.Add(last == Today ? "today" : $"{(Today.DayNumber - last.DayNumber)} d ago");
@@ -530,7 +530,7 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
         var span = Math.Clamp(Today.DayNumber - first.DayNumber + 4, 28, ChartDays);
         ChartFrom = Today.AddDays(-(span - 1));
 
-        var s = ProgressStats.Summarize(_history, block.StartBpm, block.TargetBpm, Today, _store.Targets(block.Id));
+        var s = ProgressStats.Summarize(_history, block.TargetBpm, Today, _store.Targets(block.Id));
         Title = $"{block.Name} · {block.Category}";
         BlockTarget = block.TargetBpm;
         TargetStatus = "";
