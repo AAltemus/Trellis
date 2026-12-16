@@ -383,7 +383,7 @@
               <Button Content="Reset" Command="{Binding ResetCommand}"
                       ToolTip.Tip="Clear the time logged for this item." />
               <Button Content="♩ Metronome" Command="{Binding PracticeWithMetronomeCommand}"
-                      ToolTip.Tip="Practice this item with the metronome (Ctrl+Shift+M): starts at your last logged tempo for the exercise, in its note value, with its target for the trainer. On Stop the tempo reached goes into the log below." />
+                      ToolTip.Tip="Practice this item with the metronome (Ctrl+Shift+M): starts at your last logged tempo for the exercise, in its note value, with its target for the trainer (with Settings → Remember the metronome for each exercise on: the way you last used it with this item). On Stop the tempo reached goes into the log below." />
               <Button Content="♫ Play along" Command="{Binding PlayAlongCommand}"
                       ToolTip.Tip="Open the MIDI player for this item (Ctrl+Shift+I): its linked MIDI file opens, or pick one and press Link." />
               <Button Content="{Binding RecordButtonText}" Command="{Binding RecordForItemCommand}"
