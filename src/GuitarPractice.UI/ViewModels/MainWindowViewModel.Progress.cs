@@ -177,6 +177,8 @@ public sealed partial class MainWindowViewModel
     /// <summary>
     /// Opens the metronome for the selected item (see <see cref="PracticeTempo.Plan"/> for the exercise and tempos) and
     /// starts it. When it stops, the tempo reached goes into this item's log strip (not saved: Save log keeps it).
+    /// With Settings → Metronome → "Remember the metronome for each exercise" on, the metronome is set the way it was last
+    /// used with this item (<see cref="MetronomeMemory"/>) and keeps what you change for it. Warmups show no target line.
     /// </summary>
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void PracticeWithMetronome()
@@ -192,8 +194,13 @@ public sealed partial class MainWindowViewModel
         if (plan.ExerciseName is { } name) title += $" · {name}";
         if (plan.NoteValue is { } value) title += $" · {ProgressStats.NoteValueName(value)}";
         var key = entry.Key;
+        var memory = new MetronomeMemory(_settingsStore);
+        var remembers = memory.Enabled;
         _tools.ShowMetronome(new MetronomeLink(title, plan.StartBpm, plan.TargetBpm, (Subdivision?)plan.NoteValue,
-            bpm => OnMetronomeReached(key, entry.Name, plan, bpm)));
+            bpm => OnMetronomeReached(key, entry.Name, plan, bpm),
+            Recall: remembers ? () => memory.For(id) : null,
+            Remember: remembers ? settings => memory.Remember(id, settings) : null,
+            ShowTarget: !entry.IsPinned));
     }
 
     // ---- Recorder takes for the selected item ----

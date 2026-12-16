@@ -3,7 +3,7 @@
              xmlns:vm="using:GuitarPractice.App.ViewModels"
              x:Class="GuitarPractice.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
-  <!-- The settings every platform has (Appearance). The desktop window adds Updates below it. Changes apply as you make
+  <!-- The settings every platform has (Appearance, Board, Metronome). The desktop window adds Updates below it. Changes apply as you make
        them and are remembered; there's nothing to save or cancel. -->
   <StackPanel Spacing="6">
     <TextBlock Text="Appearance" FontSize="16" FontWeight="SemiBold" />
@@ -17,5 +17,10 @@
     <CheckBox IsChecked="{Binding AutoAdvance}" Content="Move to the next item when one finishes" />
     <TextBlock Classes="caption" TextWrapping="Wrap"
                Text="When a timer reaches zero or you press Stop, the day's next unfinished item is selected (not started). Off: the finished item stays selected." />
+
+    <TextBlock Text="Metronome" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,0" />
+    <CheckBox IsChecked="{Binding RememberMetronomePerExercise}" Content="Remember the metronome for each exercise" />
+    <TextBlock Classes="caption" TextWrapping="Wrap"
+               Text="On: ♩ Metronome on an exercise sets the metronome the way you last used it with that exercise (tempo, beats, note value, sound or drums, accents, gap and trainer). Off: it keeps its last settings and starts at the tempo from your log." />
   </StackPanel>
 </UserControl>

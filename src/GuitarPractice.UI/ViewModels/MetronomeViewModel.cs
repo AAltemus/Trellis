@@ -26,8 +26,13 @@ public sealed record MetronomeOutputSettings(string? DeviceName = null, int Driv
 /// <summary>
 /// "Practice with metronome": the practice item the metronome is playing for. <see cref="Reached"/> gets the tempo heard
 /// last when playback stops and returns a line for the metronome window ("152 BPM → in the log").
+/// With Settings → Metronome → "Remember the metronome for each exercise" on, <see cref="Recall"/> gives the settings last
+/// used with the item (null = none yet: the start tempo, note value and target apply as without it) and
+/// <see cref="Remember"/> keeps them; both null when it's off.
+/// <see cref="ShowTarget"/> false (warmups): no "Target … BPM" line; the trainer's target is still set.
 /// </summary>
-public sealed record MetronomeLink(string Title, int? StartBpm, int? TargetBpm, Subdivision? Subdivision, Func<int, string> Reached);
+public sealed record MetronomeLink(string Title, int? StartBpm, int? TargetBpm, Subdivision? Subdivision, Func<int, string> Reached,
+    Func<MetronomeSettings?>? Recall = null, Action<MetronomeSettings>? Remember = null, bool ShowTarget = true);
 
 /// <summary>
 /// Tools → Metronome. All timing (including gap training and the tempo trainer) lives in <see cref="MetronomeEngine"/>
@@ -282,26 +287,86 @@ public sealed partial class MetronomeViewModel : ObservableObject, IDisposable
 
     public bool IsLinked => LinkTitle is not null;
 
+    /// <summary>Shown when a link put back the settings last used with its item.</summary>
+    public const string RestoredNote = "Set the way you last used it with this exercise.";
+
     /// <summary>
     /// Plays for a practice item: its start tempo, note value and target (as the trainer's target; whether the trainer
-    /// ramps stays the user's choice), then starts. A link that was playing is stopped first, so it gets its tempo.
+    /// ramps stays the user's choice), then starts. With settings remembered for the item (<see cref="MetronomeLink.Recall"/>)
+    /// those come back instead, all but the volume. A link that was playing is stopped first, so it gets its tempo and
+    /// its settings; one that was stopped keeps the settings it has now.
     /// </summary>
     public void Link(MetronomeLink link)
     {
         ArgumentNullException.ThrowIfNull(link);
         if (IsPlaying) StopPlayback();
+        else RememberForLink();
         _link = link;
         LinkTitle = link.Title;
-        LinkStatus = link.TargetBpm is int t ? $"Target {t} BPM (the trainer ramps toward it when on)" : null;
-        if (link.StartBpm is int start) Bpm = start;
-        if (link.Subdivision is { } sub) SelectedSubdivision = SubdivisionOptions.First(o => o.Value == sub);
-        if (link.TargetBpm is int target) TrainerTargetBpm = target;
+        var targetText = link.TargetBpm is int t ? $"Target {t} BPM (the trainer ramps toward it when on)" : null;
+        if (Recall(link) is { } saved)
+        {
+            Restore(saved);
+            LinkStatus = link.TargetBpm is not int target || !link.ShowTarget ? RestoredNote
+                : TrainerTargetBpm == target ? $"{RestoredNote} {targetText}"
+                : $"{RestoredNote} Target {target} BPM; the trainer is set to {TrainerTargetBpm:0} BPM.";
+        }
+        else
+        {
+            LinkStatus = link.ShowTarget ? targetText : null;
+            if (link.StartBpm is int start) Bpm = start;
+            if (link.Subdivision is { } sub) SelectedSubdivision = SubdivisionOptions.First(o => o.Value == sub);
+            if (link.TargetBpm is int target) TrainerTargetBpm = target;
+        }
         StartPlayback();
+    }
+
+    private static MetronomeSettings? Recall(MetronomeLink link)
+    {
+        if (link.Recall is null) return null;
+        try
+        {
+            return link.Recall();
+        }
+#pragma warning disable CA1031 // A preference that can't be read must never break the metronome: play as without it.
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Reading the metronome settings for {link.Title} failed: {ex.Message}");
+            return null;
+        }
+#pragma warning restore CA1031
+    }
+
+    /// <summary>Puts back settings remembered for a practice item; the volume stays as it is (it's about the speakers).</summary>
+    private void Restore(MetronomeSettings saved)
+    {
+        Apply(saved.Normalized() with { Volume = (float)(Volume / 100.0) });
+        RefreshPatterns(MatchingPatternName());
+        RebuildBeatLights();
+        RebuildDrumGrid();
+        Publish();
+    }
+
+    /// <summary>Keeps the current settings for the linked item (when it remembers them).</summary>
+    private void RememberForLink()
+    {
+        if (_link?.Remember is not { } remember) return;
+        try
+        {
+            remember(Settings);
+        }
+#pragma warning disable CA1031 // Losing a preference must never break the metronome.
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Saving the metronome settings for {_link.Title} failed: {ex.Message}");
+        }
+#pragma warning restore CA1031
     }
 
     [RelayCommand]
     private void Unlink()
     {
+        RememberForLink();
         _link = null;
         LinkTitle = null;
         LinkStatus = null;
@@ -462,6 +527,7 @@ public sealed partial class MetronomeViewModel : ObservableObject, IDisposable
         _uiTimer.Stop();
         IsPlaying = false;
         ReportReached();
+        RememberForLink();
         IsMutedBar = false;
         foreach (var light in BeatLights) light.IsLit = false;
         ClearNowStep();
@@ -533,6 +599,7 @@ public sealed partial class MetronomeViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         if (IsPlaying) StopPlayback();
+        else RememberForLink();
         _uiTimer.Stop();
         SaveSettings();
         _output.Dispose();
