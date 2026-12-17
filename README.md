@@ -8,6 +8,8 @@ bend trainer, recorder with looping, ear trainer, rhythm trainer, progress track
 tracks: import songs or routines from any MIDI file, slow them down without changing pitch, mute your
 part, loop the bars you're working on, and link a song to a practice item. 
 
+What's planned next is on the [roadmap](https://github.com/users/AAltemus/projects/1).
+
 ## Install
 
 Download the installer for your computer from the
