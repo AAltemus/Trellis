@@ -140,6 +140,10 @@ public sealed partial class MidiPlayerViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<MidiTrackViewModel> Tracks { get; } = [];
 
+    /// <summary>Shown above the tracks when the song has more than Mute and Solo can reach; null otherwise.</summary>
+    [ObservableProperty]
+    private string? _tracksNote;
+
     [ObservableProperty]
     private string _songTitle = "No file selected";
 
@@ -294,12 +298,14 @@ public sealed partial class MidiPlayerViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(paths);
         MidiLibraryItem? last = null;
         var problems = new List<string>();
+        var tooManyTracks = new List<(MidiLibraryItem Item, int Tracks)>();
         foreach (var path in paths)
         {
             try
             {
-                MidiFileReader.Read(path); // refuse what we can't play
+                var song = MidiFileReader.Read(path); // refuse what we can't play
                 last = _library.Import(path);
+                if (song.Tracks.Count > MidiPlayerSettings.MaxMixTracks) tooManyTracks.Add((last, song.Tracks.Count));
             }
 #pragma warning disable CA1031 // Report each bad file and carry on with the rest.
             catch (Exception ex)
@@ -309,9 +315,19 @@ public sealed partial class MidiPlayerViewModel : ObservableObject, IDisposable
 #pragma warning restore CA1031
         }
         RefreshFiles(last?.FileName);
-        LibraryStatus = problems.Count > 0 ? "Not imported: " + string.Join("; ", problems)
+        var status = problems.Count > 0 ? "Not imported: " + string.Join("; ", problems)
             : last is not null ? $"Imported “{last.DisplayName}” (copied into the library)." : null;
+        foreach (var (item, tracks) in tooManyTracks)
+        {
+            var subject = problems.Count == 0 && tooManyTracks.Count == 1 && item == last ? "It" : $"“{item.DisplayName}”";
+            status += $" ⚠ {subject} has {tracks} tracks: {TracksLimitText(first: true)}";
+        }
+        LibraryStatus = status?.TrimStart();
     }
+
+    private static string TracksLimitText(bool first) => first
+        ? $"the player supports {MidiPlayerSettings.MaxMixTracks}, so Mute and Solo work on the first {MidiPlayerSettings.MaxMixTracks} and the rest always play."
+        : $"The player supports {MidiPlayerSettings.MaxMixTracks}: Mute and Solo work on tracks 1–{MidiPlayerSettings.MaxMixTracks}; the rest always play.";
 
     private bool CanEditFile() => SelectedFile is not null;
 
@@ -375,6 +391,7 @@ public sealed partial class MidiPlayerViewModel : ObservableObject, IDisposable
     private void LoadSong(MidiFileItemViewModel? file)
     {
         Tracks.Clear();
+        TracksNote = null;
         Bars.Clear();
         Beats.Clear();
         BarCaption = "";
@@ -414,6 +431,9 @@ public sealed partial class MidiPlayerViewModel : ObservableObject, IDisposable
             + (song.Tempos.Count > 1 ? " (tempo changes)" : "");
         MeasureLevel(song);
         BarCount = song.BarCount;
+        TracksNote = song.Tracks.Count > MidiPlayerSettings.MaxMixTracks
+            ? $"⚠ This song has {song.Tracks.Count} tracks. {TracksLimitText(first: false)}"
+            : null;
         Length = Math.Max(0.1, song.LengthSeconds);
 
         var saved = _library.GetSettings(file.Item.FileName);
@@ -469,7 +489,7 @@ public sealed partial class MidiPlayerViewModel : ObservableObject, IDisposable
     private MidiPlayerSettings CurrentSettings()
     {
         ulong muted = 0, soloed = 0;
-        foreach (var t in Tracks.Where(t => t.Slot < 64))
+        foreach (var t in Tracks.Where(t => t.Slot < MidiPlayerSettings.MaxMixTracks))
         {
             if (t.IsMuted) muted |= 1UL << t.Slot;
             if (t.IsSoloed) soloed |= 1UL << t.Slot;

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace GuitarPractice.Audio.Midi;
@@ -37,6 +38,8 @@ public sealed class MidiSong
     public const int DefaultMicrosecondsPerQuarter = 500_000; // 120 BPM
 
     private readonly double[] _tempoSeconds; // song time at each tempo change
+    private readonly long[] _tempoTicks;
+    private readonly long[] _signatureTicks;
     private readonly long[] _barTicks;
 
     internal MidiSong(int ticksPerQuarter, IReadOnlyList<MidiEvent> events, IReadOnlyList<MidiTrackInfo> tracks,
@@ -48,6 +51,8 @@ public sealed class MidiSong
         Tempos = tempos.Count > 0 && tempos[0].Tick == 0 ? tempos : [new TempoChange(0, DefaultMicrosecondsPerQuarter), .. tempos];
         TimeSignatures = timeSignatures.Count > 0 && timeSignatures[0].Tick == 0 ? timeSignatures : [new TimeSignature(0, 4, 4), .. timeSignatures];
 
+        _tempoTicks = [.. Tempos.Select(t => t.Tick)];
+        _signatureTicks = [.. TimeSignatures.Select(t => t.Tick)];
         _tempoSeconds = new double[Tempos.Count];
         for (var i = 1; i < Tempos.Count; i++)
             _tempoSeconds[i] = _tempoSeconds[i - 1] + (Tempos[i].Tick - Tempos[i - 1].Tick) * Tempos[i - 1].MicrosecondsPerQuarter / 1e6 / TicksPerQuarter;
@@ -89,8 +94,7 @@ public sealed class MidiSong
 
     public long TickAt(double seconds)
     {
-        var i = 0;
-        while (i + 1 < Tempos.Count && _tempoSeconds[i + 1] <= seconds) i++;
+        var i = LastAtOrBefore(_tempoSeconds, seconds);
         return Tempos[i].Tick + (long)Math.Round((seconds - _tempoSeconds[i]) * 1e6 * TicksPerQuarter / Tempos[i].MicrosecondsPerQuarter);
     }
 
@@ -98,12 +102,7 @@ public sealed class MidiSong
     public double QuarterBpmAt(double seconds) => Tempos[TempoIndexAtTick(TickAt(Math.Max(0, seconds)))].QuarterBpm;
 
     /// <summary>The time signature in effect at <paramref name="tick"/>. Allocation-free (used on the audio thread).</summary>
-    public TimeSignature TimeSignatureAt(long tick)
-    {
-        var i = 0;
-        while (i + 1 < TimeSignatures.Count && TimeSignatures[i + 1].Tick <= tick) i++;
-        return TimeSignatures[i];
-    }
+    public TimeSignature TimeSignatureAt(long tick) => TimeSignatures[LastAtOrBefore(_signatureTicks, tick)];
 
     /// <summary>Start of bar <paramref name="bar"/> (1-based; clamped to the song).</summary>
     public long BarStartTick(int bar) => _barTicks.Length == 0 ? 0 : _barTicks[Math.Clamp(bar, 1, _barTicks.Length) - 1];
@@ -163,11 +162,23 @@ public sealed class MidiSong
         return (long.MaxValue, false);
     }
 
-    private int TempoIndexAtTick(long tick)
+    private int TempoIndexAtTick(long tick) => LastAtOrBefore(_tempoTicks, tick);
+
+    /// <summary>
+    /// The last index whose value is at or before <paramref name="value"/> (0 when none is), by binary search over sorted
+    /// values: a file can hold tens of thousands of tempo changes, and these lookups run for every event while loading
+    /// and on every beat on the audio thread. Allocation-free.
+    /// </summary>
+    private static int LastAtOrBefore<T>(T[] sorted, T value) where T : IComparable<T>
     {
-        var i = 0;
-        while (i + 1 < Tempos.Count && Tempos[i + 1].Tick <= tick) i++;
-        return i;
+        int lo = 0, hi = sorted.Length;
+        while (lo < hi)
+        {
+            var mid = lo + (hi - lo) / 2;
+            if (sorted[mid].CompareTo(value) <= 0) lo = mid + 1;
+            else hi = mid;
+        }
+        return Math.Max(0, lo - 1);
     }
 
     private long BarLength(TimeSignature ts) => (long)TicksPerQuarter * 4 * ts.Numerator / ts.Denominator;
@@ -202,21 +213,28 @@ public static class MidiFileReader
 {
     /// <summary>
     /// Larger files are refused before reading: real MIDI files are kilobytes (a long multi-track song ~200 KB), and a
-    /// huge or crafted file would otherwise be read whole and expanded into millions of events.
+    /// huge or crafted file would otherwise be read whole and expanded into millions of events (a 16 MB file of 2-byte
+    /// events took ~1.3 GB to load).
     /// </summary>
-    public const long MaxFileBytes = 16 * 1024 * 1024;
+    public const long MaxFileBytes = 4 * 1024 * 1024;
+
+    /// <summary>
+    /// Most channel events (notes, controllers, program changes …) a file may hold; reading stops with an error at the
+    /// next one, so a dense file can't use up memory. A long multi-track song has tens of thousands.
+    /// </summary>
+    public const int MaxEvents = 1_000_000;
 
     public static MidiSong Read(string path)
     {
         var length = new FileInfo(path).Length;
-        if (length > MaxFileBytes)
-            throw new InvalidDataException($"This file is too large for a MIDI file ({length / (1024 * 1024)} MB; the limit is {MaxFileBytes / (1024 * 1024)} MB).");
+        if (length > MaxFileBytes) throw TooLarge(length);
         return Read(File.ReadAllBytes(path));
     }
 
     public static MidiSong Read(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);
+        if (data.Length > MaxFileBytes) throw TooLarge(data.Length);
         var r = new Reader(data);
         if (r.Remaining < 14 || r.Ascii(4) != "MThd") throw new InvalidDataException("Not a MIDI file (no MThd header).");
         var headerLength = r.UInt32();
@@ -232,6 +250,7 @@ public static class MidiFileReader
         var tempos = new List<TempoChange>();
         var signatures = new List<TimeSignature>();
         var names = new List<string>();
+        var trackStarts = new List<int>(); // where each track's events start in `events` (file order)
         var track = 0;
         while (r.Remaining >= 8 && track < trackCount)
         {
@@ -242,29 +261,96 @@ public static class MidiFileReader
                 r.Skip(length);
                 continue;
             }
+            trackStarts.Add(events.Count);
             names.Add(ReadTrack(r.Slice(length), track, events, tempos, signatures));
             track++;
         }
+        trackStarts.Add(events.Count);
 
-        // Stable by tick: List.Sort isn't stable, so sort by (tick, original index).
-        var ordered = events.Select((e, i) => (e, i)).OrderBy(x => x.e.Tick).ThenBy(x => x.i).Select(x => x.e).ToList();
+        var ordered = MergeTracks(events, trackStarts);
         tempos.Sort((a, b) => a.Tick.CompareTo(b.Tick));
         signatures.Sort((a, b) => a.Tick.CompareTo(b.Tick));
 
+        var all = CollectionsMarshal.AsSpan(events);
         var tracks = new List<MidiTrackInfo>();
         for (var t = 0; t < names.Count; t++)
         {
-            var mine = ordered.Where(e => e.Track == t).ToList();
-            var notes = mine.Count(e => e.IsNoteOn);
-            if (notes == 0) continue;
-            var channels = mine.Where(e => e.IsNoteOn).Select(e => e.Channel).Distinct().Order().ToList();
-            var program = mine.FirstOrDefault(e => e.Command == 0xC0 && channels.Contains(e.Channel));
-            var instrument = channels.All(c => c == MidiSong.DrumChannel) ? "Drums"
-                : program.Status != 0 ? GeneralMidi.Instrument(program.Data1) : GeneralMidi.Instrument(0);
-            var name = string.IsNullOrWhiteSpace(names[t]) ? instrument : names[t].Trim();
-            tracks.Add(new MidiTrackInfo(t, name, channels, instrument, notes));
+            var info = Summarize(t, names[t], all[trackStarts[t]..trackStarts[t + 1]]);
+            if (info is not null) tracks.Add(info);
         }
         return new MidiSong(division, ordered, tracks, tempos, signatures);
+    }
+
+    private static InvalidDataException TooLarge(long length) =>
+        new($"This file is too large for a MIDI file ({length / 1024.0 / 1024.0:0.#} MB; the limit is {MaxFileBytes / (1024 * 1024)} MB).");
+
+    /// <summary>
+    /// All tracks' events in time order; on the same tick a lower track comes first, and a track keeps its own order
+    /// (the same as a stable sort by tick of the file order). Each track is already in time order, so this merges them
+    /// into one array instead of sorting copies.
+    /// </summary>
+    private static MidiEvent[] MergeTracks(List<MidiEvent> events, List<int> trackStarts)
+    {
+        var source = CollectionsMarshal.AsSpan(events);
+        var merged = new MidiEvent[source.Length];
+        var trackCount = trackStarts.Count - 1;
+        if (trackCount <= 1)
+        {
+            source.CopyTo(merged);
+            return merged;
+        }
+
+        var next = new int[trackCount]; // each track's next event (index into `events`)
+        var queue = new PriorityQueue<int, (long Tick, int Track)>(trackCount);
+        for (var t = 0; t < trackCount; t++)
+        {
+            next[t] = trackStarts[t];
+            if (next[t] < trackStarts[t + 1]) queue.Enqueue(t, (source[next[t]].Tick, t));
+        }
+        var n = 0;
+        while (queue.TryDequeue(out var t, out _))
+        {
+            var end = trackStarts[t + 1];
+            var i = next[t];
+            // Take this track's run up to the next track's turn: ties go to the lower track.
+            var limit = queue.TryPeek(out _, out var other) ? other : (long.MaxValue, int.MaxValue);
+            do merged[n++] = source[i++];
+            while (i < end && (source[i].Tick, t).CompareTo(limit) < 0);
+            next[t] = i;
+            if (i < end) queue.Enqueue(t, (source[i].Tick, t));
+        }
+        return merged;
+    }
+
+    /// <summary>What a track plays (null when it has no notes): its channels and first instrument.</summary>
+    private static MidiTrackInfo? Summarize(int index, string fileName, ReadOnlySpan<MidiEvent> events)
+    {
+        var notes = 0;
+        var channelMask = 0;
+        foreach (var e in events)
+        {
+            if (!e.IsNoteOn) continue;
+            notes++;
+            channelMask |= 1 << e.Channel;
+        }
+        if (notes == 0) return null;
+
+        var channels = new List<int>();
+        for (var c = 0; c < 16; c++)
+            if ((channelMask & (1 << c)) != 0) channels.Add(c);
+        MidiEvent program = default;
+        foreach (var e in events)
+        {
+            if (e.Command == 0xC0 && (channelMask & (1 << e.Channel)) != 0)
+            {
+                program = e;
+                break;
+            }
+        }
+        var instrument = channels.All(c => c == MidiSong.DrumChannel) ? "Drums"
+            : program.Status != 0 ? GeneralMidi.Instrument(program.Data1) : GeneralMidi.Instrument(0);
+        var name = string.IsNullOrWhiteSpace(fileName) ? instrument : fileName.Trim();
+        return new MidiTrackInfo(index, name, channels, instrument, notes);
     }
 
     private static string ReadTrack(Reader r, int track, List<MidiEvent> events, List<TempoChange> tempos, List<TimeSignature> signatures)
@@ -321,6 +407,8 @@ public static class MidiFileReader
             }
             var command = status & 0xF0;
             var data2 = command is 0xC0 or 0xD0 ? (byte)0 : r.Byte();
+            if (events.Count >= MaxEvents)
+                throw new InvalidDataException($"This MIDI file has more than {MaxEvents:N0} events, too many for the player.");
             events.Add(new MidiEvent(tick, track, status, (byte)(data1 & 0x7F), (byte)(data2 & 0x7F)));
         }
         return name;
