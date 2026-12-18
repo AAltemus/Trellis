@@ -219,6 +219,8 @@
           <TextBlock Text="Tracks" FontWeight="SemiBold" />
           <TextBlock Classes="caption" Text="Mute your part to play it yourself; Solo to hear only that track; turn a track down to balance the mix."
                      TextWrapping="Wrap" />
+          <TextBlock Classes="caption" Text="{Binding TracksNote}" TextWrapping="Wrap"
+                     IsVisible="{Binding TracksNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <ItemsControl ItemsSource="{Binding Tracks}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MidiTrackViewModel">

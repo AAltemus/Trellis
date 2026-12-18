@@ -74,6 +74,9 @@ public sealed record MidiPlayerSettings(
     public const double MinSpeed = 0.25;
     public const double MaxSpeed = 1.5;
 
+    /// <summary>Tracks that Mute and Solo reach (the bits of <see cref="Muted"/>/<see cref="Soloed"/>); later tracks always play.</summary>
+    public const int MaxMixTracks = 64;
+
     /// <summary>200 %: the soft limiter keeps it from clipping.</summary>
     public const float MaxVolume = 2f;
 
@@ -90,7 +93,7 @@ public sealed record MidiPlayerSettings(
     /// <summary>True when the track at <paramref name="trackSlot"/> (index into <see cref="MidiSong.Tracks"/>) is silenced.</summary>
     public bool IsSilenced(int trackSlot)
     {
-        if (trackSlot is < 0 or >= 64) return false;
+        if (trackSlot is < 0 or >= MaxMixTracks) return false;
         var bit = 1UL << trackSlot;
         return Soloed != 0 ? (Soloed & bit) == 0 : (Muted & bit) != 0;
     }

@@ -219,6 +219,153 @@ public class MidiTests
         }
     }
 
+    [Fact]
+    public void A_dense_tempo_map_loads_quickly_and_times_every_event()
+    {
+        // 100,000 tempo changes (one every 10 ticks, as a DAW's tempo automation can write) under 400,000 note events: the
+        // old linear tempo lookup took ~30 s here on the UI thread (events x tempo changes); a binary search takes well
+        // under a second.
+        const int tempoCount = 100_000, noteCount = 200_000;
+        var conductor = new List<(long, byte[])>(tempoCount + 2) { (0, Smf.TimeSig(4, 4)) };
+        for (var i = 0; i < tempoCount; i++) conductor.Add((i == 0 ? 0 : 10, Smf.Tempo(90 + i % 61)));
+        conductor.Add((Q, Smf.TimeSig(3, 4))); // a second signature past the tempo map
+        var notes = new List<(long, byte[])>(2 * noteCount);
+        for (var i = 0; i < noteCount; i++)
+        {
+            notes.Add((i == 0 ? 0 : 3, Smf.On(0, 60)));
+            notes.Add((2, Smf.Off(0, 60)));
+        }
+        var bytes = new Smf(Q).Track([.. conductor]).Track([.. notes]).Build();
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var song = MidiFileReader.Read(bytes);
+        watch.Stop();
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"loading took {watch.Elapsed.TotalSeconds:0.0} s");
+        Assert.Equal(2 * noteCount, song.Events.Count);
+
+        // Every event's time = the tempo map walked with a forward cursor (the last change at or before its tick).
+        var tempos = song.Tempos;
+        double at = 0;
+        var t = 0;
+        for (var i = 0; i < song.Events.Count; i++)
+        {
+            var tick = song.Events[i].Tick;
+            while (t + 1 < tempos.Count && tempos[t + 1].Tick <= tick)
+            {
+                at += (tempos[t + 1].Tick - tempos[t].Tick) * tempos[t].MicrosecondsPerQuarter / 1e6 / Q;
+                t++;
+            }
+            Assert.Equal(at + (tick - tempos[t].Tick) * tempos[t].MicrosecondsPerQuarter / 1e6 / Q, song.EventSeconds[i], 6);
+        }
+
+        // Seconds -> tick goes back to the same tick, at tempo changes and between them.
+        foreach (var tick in new long[] { 0, 1, 9, 10, 11, 12_345, 500_000, 999_990, 999_999, 1_000_000, song.LengthTicks })
+            Assert.Equal(tick, song.TickAt(song.SecondsAt(tick)));
+        Assert.Equal(0, song.TickAt(0));
+        Assert.Equal(4, song.TimeSignatureAt(10L * (tempoCount - 1) + Q - 1).Numerator);
+        Assert.Equal(3, song.TimeSignatureAt(10L * (tempoCount - 1) + Q).Numerator);
+    }
+
+    [Fact]
+    public void Two_tempo_changes_on_the_same_tick_use_the_later_one()
+    {
+        var song = MidiFileReader.Read(new Smf(Q)
+            .Track((0, Smf.Tempo(120)), (4 * Q, Smf.Tempo(30)), (0, Smf.Tempo(60)))
+            .Track((0, Smf.On(0, 60)), (8 * Q, Smf.Off(0, 60)))
+            .Build());
+        Assert.Equal(2.0 + 4.0, song.SecondsAt(8 * Q), 9); // 4 beats at 120, then 4 at 60 (the 30 is overridden)
+        Assert.Equal(60, song.QuarterBpmAt(3.0), 9);
+    }
+
+    [Fact]
+    public void Many_tracks_each_get_their_own_summary()
+    {
+        // 20,000 one-note tracks: the summary now groups events by track in one pass (it used to filter every event once
+        // per track: ~0.6 s here, minutes at the file size limit).
+        var smf = new Smf(Q);
+        for (var i = 0; i < 20_000; i++) smf.Track((i, Smf.On(i % 9, 60)), (Q, Smf.Off(i % 9, 60)));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var song = MidiFileReader.Read(smf.Build());
+        watch.Stop();
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"loading took {watch.Elapsed.TotalSeconds:0.0} s");
+        Assert.Equal(20_000, song.Tracks.Count);
+        Assert.All(song.Tracks, track => Assert.Equal(1, track.NoteCount));
+        Assert.Equal(19_999, song.Tracks[^1].Index);
+    }
+
+    /// <summary>One format-0 track of <paramref name="count"/> program changes, 2 bytes each (running status).</summary>
+    private static byte[] DenseFile(int count)
+    {
+        var body = new byte[3 + 2 * (count - 1) + 4];
+        body[0] = 0; body[1] = 0xC0; body[2] = 0; // delta 0, program change on channel 0
+        for (var i = 1; i < count; i++) { body[1 + 2 * i] = 1; body[2 + 2 * i] = (byte)(i % 128); } // delta 1, program
+        body[^4] = 0; body[^3] = 0xFF; body[^2] = 0x2F; body[^1] = 0; // end of track
+        byte[] header = [.. "MThd"u8, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0, .. "MTrk"u8,
+            (byte)(body.Length >> 24), (byte)(body.Length >> 16), (byte)(body.Length >> 8), (byte)body.Length];
+        return [.. header, .. body];
+    }
+
+    [Fact]
+    public void A_file_with_too_many_events_is_refused_and_one_at_the_limit_loads()
+    {
+        var atLimit = MidiFileReader.Read(DenseFile(MidiFileReader.MaxEvents));
+        Assert.Equal(MidiFileReader.MaxEvents, atLimit.Events.Count);
+
+        var ex = Assert.Throws<InvalidDataException>(() => MidiFileReader.Read(DenseFile(MidiFileReader.MaxEvents + 1)));
+        Assert.Contains("too many for the player", ex.Message);
+    }
+
+    [Fact]
+    public void Too_large_data_is_refused_before_it_is_parsed()
+    {
+        // Zeros aren't a MIDI file: the size check has to come first for "too large" to be the answer.
+        var ex = Assert.Throws<InvalidDataException>(() => MidiFileReader.Read(new byte[MidiFileReader.MaxFileBytes + 1]));
+        Assert.Contains("too large", ex.Message);
+        Assert.Contains("limit is 4 MB", ex.Message);
+    }
+
+    [Fact]
+    public void Loading_the_densest_allowed_file_stays_within_memory()
+    {
+        // MaxEvents 2-byte events (~2 MB): the most a file can expand to. The old tuple sort allocated ~80x the file size
+        // (a 16 MB file took ~1.3 GB); the merge needs the event list, one merged copy and the event times.
+        var bytes = DenseFile(MidiFileReader.MaxEvents);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var song = MidiFileReader.Read(bytes);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(MidiFileReader.MaxEvents, song.Events.Count);
+        Assert.True(allocated < 100L * 1024 * 1024, $"loading allocated {allocated / 1048576.0:0} MB");
+    }
+
+    [Fact]
+    public void Tracks_merge_in_time_order_with_ties_in_file_order()
+    {
+        // Eight tracks of controller messages on few distinct ticks (lots of ties), each event numbered within its track.
+        var random = new Random(1234);
+        var expected = new List<(long Tick, int Track, int Seq)>(); // file order
+        var smf = new Smf(Q);
+        for (var t = 0; t < 8; t++)
+        {
+            var events = new List<(long, byte[])>();
+            long tick = 0;
+            for (var seq = 0; seq < 400 + random.Next(200); seq++)
+            {
+                var delta = random.Next(4) == 0 ? random.Next(1, 3) : 0; // mostly the same tick as the previous event
+                tick += delta;
+                events.Add((delta, Smf.Control(t, seq / 128, seq % 128)));
+                expected.Add((tick, t, seq));
+            }
+            smf.Track([.. events]);
+        }
+        var song = MidiFileReader.Read(smf.Build());
+
+        var want = expected.OrderBy(e => e.Tick).ToList(); // LINQ OrderBy is stable: ties keep the file order
+        var got = song.Events.Select(e => (e.Tick, e.Track, Seq: e.Data1 * 128 + e.Data2)).ToList();
+        Assert.Equal(want, got);
+        for (var i = 0; i < got.Count; i++)
+            Assert.Equal(song.SecondsAt(got[i].Tick), song.EventSeconds[i], 12);
+    }
+
     // ---- Playing ----
 
     [Fact]
