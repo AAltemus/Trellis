@@ -214,6 +214,8 @@ public sealed class MidiPlayerEngine
     private double _reportedPosition;
     private int _reportedState; // 0 stopped/paused, 1 playing, 2 counting in
     private int _reportedCountInBeat;
+    private int _playsApplied; // audio thread: Play commands taken so far
+    private int _reportedPlays;
 
     /// <summary>Song seconds (100 % speed) of the audio rendered last.</summary>
     public double Position => Volatile.Read(ref _reportedPosition);
@@ -224,6 +226,13 @@ public sealed class MidiPlayerEngine
 
     /// <summary>While counting in: the beat clicking now (1-based); 0 otherwise.</summary>
     public int CountInBeat => Volatile.Read(ref _reportedCountInBeat);
+
+    /// <summary>
+    /// <see cref="Play"/> calls the audio thread has taken so far; <see cref="IsPlaying"/> reflects a Play only once this
+    /// has counted it. Until then the state is from before it: the stream may not have called back yet (a device's first
+    /// callback can take 100+ ms after it starts).
+    /// </summary>
+    public int PlaysTaken => Volatile.Read(ref _reportedPlays);
 
     // ---- Commands from the UI ----
 
@@ -289,10 +298,12 @@ public sealed class MidiPlayerEngine
         Volatile.Write(ref _reportedCountInBeat, _playing && CountingIn
             ? Math.Clamp((int)((_sample - _countInStart) / _countInBeatSamples) + 1, 1, _countInTotal)
             : 0);
+        Volatile.Write(ref _reportedPlays, _playsApplied); // last: the state above already includes these plays
     }
 
     private void Apply(Command command)
     {
+        if (command.Kind == CommandKind.Play) _playsApplied++;
         switch (command.Kind)
         {
             case CommandKind.Load:
