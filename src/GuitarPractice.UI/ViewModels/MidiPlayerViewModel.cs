@@ -597,7 +597,8 @@ public sealed partial class MidiPlayerViewModel : ObservableObject, IDisposable
             return;
         }
         if (!await EnsureEngine()) return;
-        _engine!.Play();
+        _playsSent = _engine!.PlaysTaken + 1;
+        _engine.Play();
         IsPlaying = true;
         _poll.Start();
     }
@@ -683,12 +684,17 @@ public sealed partial class MidiPlayerViewModel : ObservableObject, IDisposable
 #pragma warning restore CA1031
     }
 
+    /// <summary>The engine's <see cref="MidiPlayerEngine.PlaysTaken"/> once it has taken the last Play.</summary>
+    private int _playsSent;
+
     /// <summary>UI thread, 20 Hz: follow the engine.</summary>
     private void Poll()
     {
         if (_engine is null) return;
         SetPosition(_engine.Position, seek: false);
-        if (IsPlaying && !_engine.IsPlaying)
+        // Its state is from before the Play until the audio thread takes it: on the first Play the stream has only just
+        // started and may not call back for 100+ ms (it used to read as "reached the end" and the button went back to Play).
+        if (IsPlaying && _engine.PlaysTaken >= _playsSent && !_engine.IsPlaying)
         {
             IsPlaying = false; // reached the end
             SaveFileSettings();

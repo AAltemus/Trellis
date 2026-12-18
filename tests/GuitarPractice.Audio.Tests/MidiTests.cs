@@ -689,6 +689,26 @@ public class MidiTests
     }
 
     [Fact]
+    public void A_play_counts_as_taken_only_once_the_audio_thread_has_run()
+    {
+        // Until the stream calls back, the state is from before the Play: the window must not read it as "ended".
+        var engine = Engine(MidiFileReader.Read(Song()), new SilentSynth());
+        Assert.Equal(0, engine.PlaysTaken);
+        engine.Play();
+        Assert.Equal((0, false), (engine.PlaysTaken, engine.IsPlaying)); // no callback yet
+        Render(engine, 0.01);
+        Assert.Equal((1, true), (engine.PlaysTaken, engine.IsPlaying));
+
+        engine.Play(); // already playing: still counted, so the window doesn't wait forever
+        Render(engine, 0.01);
+        Assert.Equal((2, true), (engine.PlaysTaken, engine.IsPlaying));
+
+        engine.Pause();
+        Render(engine, 0.01);
+        Assert.Equal((2, false), (engine.PlaysTaken, engine.IsPlaying));
+    }
+
+    [Fact]
     public void Settings_are_normalised()
     {
         var s = new MidiPlayerSettings(Speed: 9, LoopFromBar: 0, LoopToBar: -3, Volume: 4, ClickVolume: -1).Normalized();
