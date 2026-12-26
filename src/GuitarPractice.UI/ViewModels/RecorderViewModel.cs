@@ -424,9 +424,11 @@ public sealed partial class RecorderViewModel : ObservableObject, IDisposable
             Dispatcher.UIThread.Post(() =>
             {
                 if (cts.IsCancellationRequested || !ReferenceEquals(take, _take)) return;
-                _stretched[percent] = result;
                 SpeedStatus = null;
-                if (SpeedPercent == percent) SwitchPlayTake(result);
+                if (SpeedPercent != percent) return;
+                _stretched.Clear(); // one slowed copy at a time: each is bigger than the take itself
+                _stretched[percent] = result;
+                SwitchPlayTake(result);
             });
         });
     }
@@ -795,6 +797,12 @@ public sealed partial class RecorderViewModel : ObservableObject, IDisposable
         _recorder.Dispose();
         _output.Dispose();
         _input.Dispose();
+        // Let go of the audio now (a 10-minute take is 115 MB): the closed window can stay referenced for a while.
+        _take = null;
+        _playTake = null;
+        _player = null;
+        _looper = null;
+        _stretched.Clear();
         try
         {
             _settingsStore.Set(SettingsKey, new RecorderSettings(

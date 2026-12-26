@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia.Media;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GuitarPractice.Audio;
@@ -165,7 +166,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (_loading) return;
         OnPropertyChanged(nameof(DailyTotalSummary));
         _store.SaveSettings(_routineId, BudgetsByDay, PinnedTimeOnTopOfBudget);
-        Regenerate();
+        ReplanWhileSliding();
     }
 
     private bool CanReshuffle() => !IsLocked;
@@ -222,7 +223,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _store.SetWeight(_routineId, subcategory.Id, subcategory.WeightValue);
         subcategory.Owner.RefreshSummary();
         OnPropertyChanged(nameof(DailyTotalSummary));
-        Regenerate();
+        ReplanWhileSliding();
     }
 
     internal SubcategoryViewModel AddSubcategory(CategoryViewModel category, string name, SongDetails? song)
@@ -231,7 +232,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var tuningName = song?.TuningId is int id ? Tunings.FirstOrDefault(t => t.Id == id)?.Name : null;
         var vm = new SubcategoryViewModel(this, category, entity, tuningName, weight: 0);
         category.Subcategories.Add(vm);
-        vm.Weight = 5; // new items join the routine at a neutral weight; saves + regenerates
+        vm.Weight = 5; // new items join the routine at a neutral weight; saves + plans
+        FinishRedraw(); // not a slider: show it at once
         if (IsSearching) RefreshSearch();
         return vm;
     }
@@ -314,9 +316,53 @@ public sealed partial class MainWindowViewModel : ObservableObject
         new PlannerOptions(PinnedTimeOnTopOfBudget: PinnedTimeOnTopOfBudget),
         seed);
 
+    /// <summary>How long a slider has to rest before the board is drawn again.</summary>
+    private static readonly TimeSpan SliderRest = TimeSpan.FromMilliseconds(150);
+
+    private DispatcherTimer? _redraw;
+
+    /// <summary>
+    /// A weight or a day's minutes changed. Saving and planning take about a millisecond, drawing the week many times
+    /// that, so a dragged slider stuttered: the plan follows every step (Lock week and Save week always use the current
+    /// one) and the board is drawn once the slider rests. A locked week doesn't depend on the routine.
+    /// </summary>
+    private void ReplanWhileSliding()
+    {
+        if (IsLocked) return;
+        Replan();
+        RefreshWeekCommands();
+        if (_redraw is null)
+        {
+            _redraw = new DispatcherTimer { Interval = SliderRest };
+            _redraw.Tick += (_, _) => FinishRedraw();
+        }
+        _redraw.Stop();
+        _redraw.Start();
+    }
+
+    /// <summary>Draws the board now if a slider change is still waiting for it.</summary>
+    private void FinishRedraw()
+    {
+        if (_redraw is { IsEnabled: true }) Regenerate();
+    }
+
+    /// <summary>Plans the displayed week from the routine as it stands; returns what's wrong with the routine, if anything.</summary>
+    private IReadOnlyList<string> Replan()
+    {
+        _lastPlan = null;
+        _lastRequest = null;
+        var request = BuildRequest(_seed);
+        var errors = WeeklyPlanner.Validate(request);
+        if (errors.Count > 0) return errors;
+        _lastPlan = WeeklyPlanner.Generate(request);
+        _lastRequest = request;
+        return errors;
+    }
+
     private void Regenerate()
     {
         if (_loading) return;
+        _redraw?.Stop();
         _boardToday = Today;
         if (IsLocked)
         {
@@ -324,16 +370,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        _lastPlan = null;
-        _lastRequest = null;
+        var errors = Replan();
         var byId = AllSubcategories.Where(s => s.WeightValue > 0).ToDictionary(s => s.Id);
-        var request = BuildRequest(_seed);
 
         Days.Clear();
         Warnings.Clear();
 
-        var errors = WeeklyPlanner.Validate(request);
-        if (errors.Count > 0)
+        if (_lastPlan is not { } plan)
         {
             foreach (var error in errors.Distinct()) Warnings.Add(error);
             RelinkSession();
@@ -341,9 +384,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var plan = WeeklyPlanner.Generate(request);
-        _lastPlan = plan;
-        _lastRequest = request;
         foreach (var w in plan.Warnings)
         {
             Warnings.Add(w.TaskId is int id && byId.TryGetValue(id, out var s)

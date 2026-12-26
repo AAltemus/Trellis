@@ -166,30 +166,72 @@ public sealed partial class MainWindowViewModel
 
     // ---- Load / delete (called from SavedWeekViewModel) ----
 
-    /// <summary>Loads a saved week into the displayed week. The week starts fresh: its logged times are cleared.</summary>
-    internal void LoadSavedWeek(SavedWeekViewModel week)
+    /// <summary>The load waiting for "Keep time / Clear time"; null when the dialog is closed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoadConfirmOpen), nameof(LoadConfirmTitle), nameof(LoadConfirmText))]
+    private WeekLoad? _pendingLoad;
+
+    public bool IsLoadConfirmOpen => PendingLoad is not null;
+
+    public string LoadConfirmTitle => PendingLoad is { } load ? $"Load “{load.Week.Name}”" : "";
+
+    public string LoadConfirmText => PendingLoad is { } load
+        ? $"{WeekName(load.Target)} already has {HoursAndMinutes(load.Seconds)} of practice time. Keep it, or start the week fresh?"
+        : "";
+
+    private string WeekName(DateOnly start) =>
+        start == CurrentWeekStart ? "This week" : start == NextWeekStart ? "Next week" : $"The week of {start:MMM d}";
+
+    private static string HoursAndMinutes(int seconds) => seconds switch
     {
-        if (IsLocked) return;
-        if (IsRunning && Current is not null) PauseAndSave(Current);
-        _weekStore.Load(week.Id, _weekStart);
-        ReloadProgress();
-        IsLocked = true;
-        RefreshNextWeek();
-        Regenerate(); // relinks the selection to a fresh entry, so the timer reloads at 0
+        < 60 => "less than a minute",
+        < 3600 => $"{seconds / 60} min",
+        _ => $"{seconds / 3600} h {seconds / 60 % 60:00} min",
+    };
+
+    internal void LoadSavedWeek(SavedWeekViewModel week) => AskToLoad(week, _weekStart);
+
+    internal void LoadSavedWeekIntoNext(SavedWeekViewModel week) => AskToLoad(week, NextWeekStart);
+
+    /// <summary>Loads at once into a week without practice time; otherwise asks what to do with that time.</summary>
+    private void AskToLoad(SavedWeekViewModel week, DateOnly target)
+    {
+        var logs = target == _weekStart ? _progress : _logStore.Load(target, target.AddDays(6)); // _progress: the running timer too
+        var seconds = logs.Values.Sum(s => s.ElapsedSeconds);
+        if (seconds > 0) PendingLoad = new WeekLoad(week, target, seconds);
+        else LoadInto(week, target, keepTime: false);
     }
 
-    internal void LoadSavedWeekIntoNext(SavedWeekViewModel week)
+    [RelayCommand]
+    private void LoadKeepingTime() => FinishLoad(keepTime: true);
+
+    [RelayCommand]
+    private void LoadClearingTime() => FinishLoad(keepTime: false);
+
+    [RelayCommand]
+    private void CancelLoad() => PendingLoad = null;
+
+    private void FinishLoad(bool keepTime)
     {
-        if (HasNextWeekLoaded) return;
-        var viewingNext = _weekStart == NextWeekStart;
-        if (viewingNext && IsRunning && Current is not null) PauseAndSave(Current);
-        _weekStore.Load(week.Id, NextWeekStart);
+        if (PendingLoad is not { } load) return;
+        PendingLoad = null;
+        if (SavedWeeks.Any(w => w.Id == load.Week.Id)) LoadInto(load.Week, load.Target, keepTime); // the menus work behind the dialog
+    }
+
+    /// <summary>
+    /// Loads a saved week into the week starting <paramref name="target"/> and locks it. Clearing starts the week fresh;
+    /// keeping leaves its practice logs as they are, so items that are also in the saved week show their time.
+    /// </summary>
+    private void LoadInto(SavedWeekViewModel week, DateOnly target, bool keepTime)
+    {
+        if (_weekStore.LoadLocked(target) is not null) return; // locked weeks never take a load
+        var displayed = target == _weekStart;
+        if (displayed && IsRunning && Current is not null) PauseAndSave(Current);
+        _weekStore.Load(week.Id, target, keepTime);
         RefreshNextWeek();
-        if (viewingNext)
-        {
-            ReloadProgress();
-            ReloadDisplayedLock();
-        }
+        if (!displayed) return;
+        ReloadProgress();
+        ReloadDisplayedLock(); // relinks the selection to its new entry, so the timer takes that entry's time
     }
 
     [RelayCommand(CanExecute = nameof(HasNextWeekLoaded))]
@@ -263,6 +305,9 @@ public sealed partial class MainWindowViewModel
         Shutdown?.Invoke();
     }
 }
+
+/// <summary>A saved week on its way into the week starting <paramref name="Target"/>, which already has practice time.</summary>
+public sealed record WeekLoad(SavedWeekViewModel Week, DateOnly Target, int Seconds);
 
 public sealed partial class SavedWeekViewModel(MainWindowViewModel main, SavedWeekInfo info) : ObservableObject
 {

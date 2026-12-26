@@ -372,6 +372,12 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
         SelectedExercise = row;
     }
 
+    /// <summary>The board moved to another item: show its block, unless something typed here isn't saved yet.</summary>
+    public void Follow(int subcategoryId)
+    {
+        if (_editKey is null || EditTyped.Same(_editStored)) Select(subcategoryId);
+    }
+
     partial void OnShowAllExercisesChanged(bool value) => RefreshKeepingSelection();
 
     private void RefreshKeepingSelection()
@@ -433,7 +439,7 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     private void SaveEntry()
     {
         if (SelectedExercise is not { } block || EditDate is not { } date) return;
-        _store.Save(DateOnly.FromDateTime(date), block.Id, EditExercises.ToLogs(), EditRating?.Value, EditNotes);
+        SaveDay(DateOnly.FromDateTime(date), block.Id, EditTyped);
         EditStatus = "Saved ✓"; // the store's Changed event reloads the view
     }
 
@@ -441,7 +447,7 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     private void ClearEntry()
     {
         if (SelectedExercise is not { } block || EditDate is not { } date) return;
-        _store.Save(DateOnly.FromDateTime(date), block.Id, [], null, null);
+        SaveDay(DateOnly.FromDateTime(date), block.Id, DayLog.Empty);
         EditStatus = "Cleared (practice time, if any, stays)";
     }
 
@@ -551,7 +557,7 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
         TargetStatus = "";
         TargetText = block.StartBpm is int start ? $"BPM (start {start}); exercises without their own target use it" : "BPM; exercises without their own target use it";
         StreakText = s.Streak > 0 ? $"{s.Streak} day{(s.Streak == 1 ? "" : "s")}" : "–";
-        MinutesText = $"{s.MinutesThisWeek} min this week · {s.MinutesLast28Days} min in 4 weeks · {s.DaysPractised} days total";
+        MinutesText = $"{s.MinutesThisWeek} min this week · {s.MinutesLast28Days} min in 4 weeks · {s.DaysPractised} {(s.DaysPractised == 1 ? "day" : "days")} total";
         RatingText = s.RecentRating is double r ? $"{r:0.0}/5 (last {Math.Min(ProgressStats.RecentRatings, _history.Count(d => d.Rating is not null))})" : "–";
 
         var current = s.Exercises.ToDictionary(e => ProgressStats.ExerciseKey(e.Name, e.NoteValue), e => e.Label);
@@ -636,6 +642,19 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
             LoadExercise(selectDate: EditDate is { } d ? DateOnly.FromDateTime(d) : Today, keepStatus: true);
     }
 
+    private DayLog _editStored = DayLog.Empty;          // the edited day as it is in the database
+    private (int BlockId, DateOnly Date)? _editKey;     // what the editor shows
+
+    private DayLog EditTyped => DayLog.Of(EditExercises.ToLogs(), EditRating?.Value, EditNotes);
+
+    /// <summary>Stores the editor's day; the store's Changed event then shows it as stored (nothing left to keep).</summary>
+    private void SaveDay(DateOnly date, int blockId, DayLog log)
+    {
+        _editKey = null;
+        _store.Save(date, blockId, log.Lines, log.Rating, log.Notes);
+        if (_editKey is null) LoadEditor(); // clearing a day that had nothing stored changes nothing in the store
+    }
+
     private void LoadEditor()
     {
         EditStatus = "";
@@ -646,14 +665,20 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
             EditExercises.Load([]);
             EditRating = RatingOption.All[0];
             EditNotes = "";
+            _editKey = null;
             return;
         }
-        var entry = _store.Get(DateOnly.FromDateTime(date), block.Id);
+        (int BlockId, DateOnly Date) key = (block.Id, DateOnly.FromDateTime(date));
+        var stored = _store.GetLog(key.Date, key.BlockId);
+        // The same day again (something else saved to it, or the targets were saved): keep what's typed and not saved yet.
+        var shown = _editKey == key ? DayLog.Merge(_editStored, EditTyped, stored) : stored;
+        _editKey = key;
+        _editStored = stored;
         LoadDayTakes(block.Id, DateOnly.FromDateTime(date));
         EditExercises.SetSuggestions(_store.ExerciseNames(block.Id));
-        EditExercises.Load(entry?.Exercises.Select(x => new ExerciseLog(x.Name, x.Bpm, x.NoteValue, x.RemovedRun)) ?? []);
-        EditRating = RatingOption.All.FirstOrDefault(r => r.Value == entry?.Rating) ?? RatingOption.All[0];
-        EditNotes = entry?.Notes ?? "";
+        EditExercises.Load(shown.Lines);
+        EditRating = RatingOption.All.FirstOrDefault(r => r.Value == shown.Rating) ?? RatingOption.All[0];
+        EditNotes = shown.Notes;
     }
 
     public void Dispose()

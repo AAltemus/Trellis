@@ -256,6 +256,7 @@ public sealed partial class RecorderViewModel
     private void UndoLayer()
     {
         _looper?.Undo();
+        ApplyWhileStreamIsClosed();
         KeepPolling();
     }
 
@@ -265,7 +266,14 @@ public sealed partial class RecorderViewModel
     private void ClearLayers()
     {
         _looper?.Clear();
+        ApplyWhileStreamIsClosed();
         KeepPolling();
+    }
+
+    /// <summary>Undo and clear are applied by the audio callback; with no stream open nothing else calls it.</summary>
+    private void ApplyWhileStreamIsClosed()
+    {
+        if (_duplex is not { IsRunning: true }) _looper?.Process(default, default);
     }
 
     /// <summary>Mixes the layers into a new take (in the Takes list, attached like any new take).</summary>
@@ -299,6 +307,7 @@ public sealed partial class RecorderViewModel
             if (_looper is null || _looper.SampleRate != rate || _looper.Bpm != Math.Clamp(bpm, Looper.MinBpm, Looper.MaxBpm)
                 || _looper.BeatsPerBar != LooperBeats || _looper.Bars != LooperBars)
             {
+                _duplex.Stop();                   // a stream left open still feeds the old looper
                 _looper = new Looper(rate, bpm, LooperBeats, LooperBars);
                 LooperLayers.Clear();
             }

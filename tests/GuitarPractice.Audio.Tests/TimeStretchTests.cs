@@ -53,6 +53,17 @@ public class TimeStretchTests
     }
 
     [Fact]
+    public void Any_length_and_speed_fits_the_result()
+    {
+        foreach (var length in new[] { 4_799, 4_800, 4_801, 9_601, 14_405, 23_999, 48_001 })
+            foreach (var speed in new[] { 0.5, 0.55, 0.61, 0.7, 0.85, 0.95, 0.99 })
+            {
+                var take = new AudioTake(YinPitchDetectorTests.Saw(196, Rate, length, noise: 0), Rate);
+                Assert.Equal((int)Math.Round(length / speed), TimeStretch.Stretch(take, speed)!.Samples.Length);
+            }
+    }
+
+    [Fact]
     public void Full_speed_is_the_same_take_and_a_cancelled_stretch_returns_null()
     {
         var take = new AudioTake(YinPitchDetectorTests.Sine(220, Rate, Rate), Rate);

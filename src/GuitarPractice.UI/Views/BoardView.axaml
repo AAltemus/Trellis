@@ -6,7 +6,7 @@
              xmlns:c="using:GuitarPractice.App.Controls"
              x:Class="GuitarPractice.App.Views.BoardView"
              x:DataType="vm:MainWindowViewModel">
-  <!-- The board: routine + library, the week, the timer and log, and the save/delete-week dialogs. Shared by the
+  <!-- The board: routine + library, the week, the timer and log, and the save/load/delete-week dialogs. Shared by the
        desktop main window (which adds the menu, keyboard shortcuts and the update banner) and the phone shell. -->
 
   <UserControl.Styles>
@@ -551,6 +551,24 @@
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Content="Cancel" Command="{Binding CancelSaveCommand}" />
             <Button Classes="accent" Content="Save" Command="{Binding ConfirmSaveCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- Loading a saved week into a week that has practice time -->
+    <Border IsVisible="{Binding IsLoadConfirmOpen}" Background="#99000000">
+      <Border Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20" CornerRadius="10"
+              Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{Binding LoadConfirmTitle}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding LoadConfirmText}" TextWrapping="Wrap" />
+          <TextBlock Classes="caption" TextWrapping="Wrap"
+                     Text="Kept time shows on items that are also in the saved week; all of it stays in Progress. Tempos, ratings and notes stay either way." />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Cancel" Command="{Binding CancelLoadCommand}" />
+            <Button Content="Clear time" Command="{Binding LoadClearingTimeCommand}" />
+            <Button Classes="accent" Content="Keep time" Command="{Binding LoadKeepingTimeCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>

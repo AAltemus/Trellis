@@ -96,7 +96,8 @@ scrolled so today is in view.
 - The item and the day count down live; a ding plays when an item's time is up and the next unfinished item is lined up.
 - Practised time is stored per (date, subcategory) in `PracticeLogs`
 - **Log for the day** (collapsible section under the timer): the exercises you played in the block, each with BPM and
-  note value, plus a 1–5 rating and notes.
+  note value, plus a 1–5 rating and notes. What you type is saved when you move on to another item or week, when the
+  time is up and when you close the app; **Save log** saves it right away.
 - **♩ Metronome** (Tools → Practice with metronome, Ctrl+Shift+M): opens the metronome for the selected item and starts
   it. It picks the exercise (the first named line in the log, else the one you logged last), starts at the tempo typed
   on that line or your latest logged tempo for it (else the block's start BPM), uses its note value as the subdivision
@@ -124,8 +125,8 @@ scrolled so today is in view.
   sessions first (if not everything fits, the warning says how many were left out). Items you've already practised
   today, and the one in a running timer, stay put. The week is locked afterwards.
 - Overwrite protection: you can't load into a locked week (the menu says "unlock … first"). Unlock, then load.
-- Loading starts the week fresh: practised time logged on that week's dates is cleared. Locking, unlocking, saving
-  and deleting never touch practised time.
+- Loading into a week that already has practised time asks first: **Keep time** or **Clear time** (start the week
+  fresh). Locking, unlocking, saving and deleting never touch practised time.
 
 ## Tools menu
 

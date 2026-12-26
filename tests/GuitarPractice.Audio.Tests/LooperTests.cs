@@ -122,6 +122,25 @@ public class LooperTests
     }
 
     [Fact]
+    public void Clicks_fall_on_every_beat_at_tempos_whose_beat_isnt_a_whole_number_of_samples()
+    {
+        // 97 BPM at 48 kHz = 29,690.72 samples a beat. Most beats used to be silent there.
+        foreach (var bpm in new[] { 85, 97, 115, 140, 143 })
+        {
+            var looper = new Looper(Rate, bpm, 4, 1) { ClickVolume = 1 };
+            looper.Start();
+            var beatSamples = 60.0 / bpm * Rate;
+            var played = Run(looper, (beatSamples * 8 + Block) / Rate, 0, NoNotes); // the count-in, then the bar
+            for (var beat = 0; beat < 8; beat++)
+            {
+                var due = (long)(beat * beatSamples);
+                var from = Math.Max(0, due - (long)(beatSamples / 4));                 // the click before has died away
+                Assert.InRange(FirstAbove(played, from, 0.05f), due - 2, due + Rate / 200);
+            }
+        }
+    }
+
+    [Fact]
     public void A_clear_or_stop_still_pending_doesnt_cancel_a_layer_armed_after_it()
     {
         var looper = new Looper(Rate, 120, 4, 1) { ClickEnabled = false };

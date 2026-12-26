@@ -177,10 +177,11 @@ public sealed partial class MainWindowViewModel
         RefreshTimer();
     }
 
-    /// <summary>Called when the window closes so a running timer doesn't lose its last seconds.</summary>
+    /// <summary>Called when the window closes so a running timer doesn't lose its last seconds, nor the log what was typed.</summary>
     public void SaveOnExit()
     {
         if (IsRunning && Current is not null) PauseAndSave(Current);
+        SaveTypedLog();
     }
 
     // ---- Timer plumbing ----

@@ -52,7 +52,7 @@ internal sealed class ToolWindows(IServiceProvider services) : IToolWindows
     public void FollowInProgress(int subcategoryId)
     {
         if (_open.TryGetValue(typeof(ProgressWindow), out var window))
-            (window.DataContext as ProgressViewModel)?.Select(subcategoryId);
+            (window.DataContext as ProgressViewModel)?.Follow(subcategoryId);
     }
 
     public void CloseAll()
@@ -70,9 +70,14 @@ internal sealed class ToolWindows(IServiceProvider services) : IToolWindows
             return existing;
         }
 
-        var window = new TWindow { DataContext = services.GetRequiredService<TViewModel>() };
+        var scope = services.CreateScope(); // the root container would keep every closed tool until exit
+        var window = new TWindow { DataContext = scope.ServiceProvider.GetRequiredService<TViewModel>() };
         services.GetRequiredService<WindowPlacementService>().Attach(window, typeof(TWindow).Name); // last size and place
-        window.Closed += (_, _) => _open.Remove(typeof(TWindow));
+        window.Closed += (_, _) =>
+        {
+            _open.Remove(typeof(TWindow));
+            scope.Dispose();
+        };
         _open[typeof(TWindow)] = window;
 
         // Owned by the main window: stays above it while you practise and closes with it.

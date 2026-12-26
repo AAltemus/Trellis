@@ -383,7 +383,12 @@ public sealed class Looper
 
     private long BeatStart(long beat) => beat * _beatSamplesX1000 / 1000;
 
-    private int BeatIndex(long sample) => (int)(sample * 1000 / _beatSamplesX1000);
+    /// <summary>The beat a sample falls in. Beat starts are rounded down, so one can land just before the exact beat: then the plain division still says the beat before.</summary>
+    private int BeatIndex(long sample)
+    {
+        var beat = sample * 1000 / _beatSamplesX1000;
+        return (int)(BeatStart(beat + 1) <= sample ? beat + 1 : beat);
+    }
 
     private bool IsOnBeat(long sample) => BeatStart(BeatIndex(sample)) == sample;
 

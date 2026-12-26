@@ -76,9 +76,42 @@ public sealed partial class MainWindowViewModel
         PracticeWithMetronomeCommand.NotifyCanExecuteChanged();
     }
 
+    private DayLog _logStored = DayLog.Empty; // the day's log as it is in the database
+    private DayLog _logShown = DayLog.Empty;  // what the app put in the strip: that, or with a tempo the metronome added
+
+    private DayLog LogTyped => DayLog.Of(LogExercises.ToLogs(), LogRating?.Value, LogNotes);
+
+    /// <summary>
+    /// Saves what the user typed in the strip before it goes away: another item, the end of the timer, another week,
+    /// closing (on phones: leaving the app). Only what was typed counts: a tempo from the metronome alone still needs Save log.
+    /// </summary>
+    public void SaveTypedLog()
+    {
+        if (_logKey is not { } key) return;
+        var typed = LogTyped;
+        if (typed.Same(_logShown) || typed.Same(_logStored)) return;
+        _savingLog = true;
+        try
+        {
+            _progressStore.Save(key.Date, key.SubcategoryId, typed.Lines, typed.Rating, typed.Notes);
+            _logStored = _logShown = typed;
+        }
+#pragma warning disable CA1031 // The board must move on whatever happens to the log.
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning($"Saving the log failed: {ex.Message}");
+        }
+#pragma warning restore CA1031
+        finally
+        {
+            _savingLog = false;
+        }
+    }
+
     /// <summary>Called when the selected item changes: shows that day's entry and the exercise's progress.</summary>
     private void LoadProgressLog()
     {
+        if (_logKey != Current?.Key) SaveTypedLog();
         SaveLogCommand.NotifyCanExecuteChanged();
         PracticeWithMetronomeCommand.NotifyCanExecuteChanged();
         PlayAlongCommand.NotifyCanExecuteChanged();
@@ -101,13 +134,20 @@ public sealed partial class MainWindowViewModel
         _tools.FollowInProgress(entry.Key.SubcategoryId); // an open Progress window follows the board (one-way)
         LogStatus = "";
 
-        var saved = _progressStore.Get(entry.Key.Date, entry.Key.SubcategoryId);
-        LogExercises.SetSuggestions(_progressStore.ExerciseNames(entry.Key.SubcategoryId));
-        LogExercises.Load(saved?.Exercises.Select(x => new ExerciseLog(x.Name, x.Bpm, x.NoteValue, x.RemovedRun)) ?? []);
-        LogRating = RatingOption.All.FirstOrDefault(r => r.Value == saved?.Rating) ?? RatingOption.All[0];
-        LogNotes = saved?.Notes ?? "";
+        var stored = _progressStore.GetLog(entry.Key.Date, entry.Key.SubcategoryId);
+        _logStored = stored;
+        ShowLogFields(entry.Key.SubcategoryId, stored);
         LogTitle = $"Log for {entry.Key.Date:ddd MMM d}";
         RefreshProgressHint();
+    }
+
+    private void ShowLogFields(int subcategoryId, DayLog log)
+    {
+        LogExercises.SetSuggestions(_progressStore.ExerciseNames(subcategoryId));
+        LogExercises.Load(log.Lines);
+        LogRating = RatingOption.All.FirstOrDefault(r => r.Value == log.Rating) ?? RatingOption.All[0];
+        LogNotes = log.Notes;
+        _logShown = LogTyped;
     }
 
     private void RefreshProgressHint()
@@ -143,6 +183,7 @@ public sealed partial class MainWindowViewModel
         try
         {
             _progressStore.Save(entry.Key.Date, entry.Key.SubcategoryId, LogExercises.ToLogs(), LogRating?.Value, LogNotes);
+            _logStored = _logShown = LogTyped;
         }
         finally
         {
@@ -156,16 +197,21 @@ public sealed partial class MainWindowViewModel
     private bool _savingLog;
 
     /// <summary>
-    /// The same block was saved elsewhere (the Progress window). Reload the strip from the database so a later "Save log"
-    /// here can't overwrite that edit with stale lines (the cause of a lost exercise line on 2026-10-17, most likely).
+    /// The same block was saved elsewhere (the Progress window, a trainer's score). Bring that into the strip, so a later
+    /// "Save log" here can't overwrite it with stale lines (the cause of a lost exercise line on 2026-10-17, most likely),
+    /// and keep what's in the strip but not saved yet (<see cref="DayLog.Merge"/>).
     /// </summary>
     private void OnProgressChangedElsewhere(int subcategoryId)
     {
-        if (Current?.Key.SubcategoryId != subcategoryId) return;
-        if (!_savingLog)
+        if (Current?.Key is not { } key || key.SubcategoryId != subcategoryId) return;
+        if (!_savingLog && _logKey == key)
         {
-            _logKey = null;      // force a reload of the fields
-            LoadProgressLog();
+            var typed = LogTyped;
+            var isTyped = !typed.Same(_logShown);
+            var stored = _progressStore.GetLog(key.Date, subcategoryId);
+            ShowLogFields(subcategoryId, DayLog.Merge(_logStored, typed, stored));
+            _logStored = stored;
+            if (isTyped) _logShown = stored; // still counts as typed, so it's saved when the strip moves on
             LogStatus = "Updated from another window (Progress or Ear Trainer)";
         }
         RefreshProgressHint();
@@ -248,7 +294,9 @@ public sealed partial class MainWindowViewModel
             return $"Reached {bpm} BPM: not added (select {itemName} on {key.Date:ddd} in the week to log it)";
 
         var (lines, _) = PracticeTempo.RecordReached(LogExercises.ToLogs(), plan.ExerciseName, plan.NoteValue, bpm);
+        var isTyped = !LogTyped.Same(_logShown);
         LogExercises.Load(lines);
+        if (!isTyped) _logShown = LogTyped; // the metronome's own line isn't something the user typed
         IsLogExpanded = true;
         LogStatus = $"Metronome: {bpm} BPM added; Save log to keep it";
         return $"Reached {bpm} BPM → in the log for {key.Date:ddd} (Save log there to keep it)";
