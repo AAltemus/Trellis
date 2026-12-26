@@ -17,6 +17,7 @@ public sealed partial class MainWindowViewModel
     [RelayCommand(CanExecute = nameof(CanReshuffleFromToday))]
     private void ReshuffleFromToday()
     {
+        FinishRedraw(); // the items below are read from the board
         var today = Today;
         var current = IsLocked ? _weekStore.LoadLocked(_weekStart)?.ToPlannedDays() : _lastPlan?.Days;
         if (current is null) return;

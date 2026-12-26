@@ -38,6 +38,14 @@ public sealed class ProgressStoreTests : IDisposable
     }
 
     [Fact]
+    public void The_log_of_a_day_is_what_was_saved_and_empty_without_an_entry()
+    {
+        Assert.True(DayLog.Empty.Same(_store.GetLog(Monday, _block)));
+        _store.Save(Monday, _block, [Ex("B", 110), Ex("A", 100)], 4, "clean");
+        Assert.True(DayLog.Of([Ex("B", 110), Ex("A", 100)], 4, "clean").Same(_store.GetLog(Monday, _block)));
+    }
+
+    [Fact]
     public void Saving_again_replaces_the_exercise_list()
     {
         _store.Save(Monday, _block, [Ex("A", 100), Ex("B", 110), Ex("C", 120)], 3, null);

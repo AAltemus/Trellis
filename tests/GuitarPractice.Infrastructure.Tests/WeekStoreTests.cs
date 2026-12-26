@@ -296,4 +296,20 @@ public sealed class WeekStoreTests : IDisposable
         Assert.Empty(_db.Logs.Load(NextWeek, NextWeek.AddDays(6)));
         Assert.Single(_db.Logs.Load(lastWeek, lastWeek.AddDays(6)));
     }
+
+    [Fact]
+    public void Loading_can_keep_the_target_weeks_times()
+    {
+        var subcategoryId = _db.MakePlan(ThisWeek).Plan.Days[0].Entries[0].TaskId;
+        var key = new PracticeKey(ThisWeek, subcategoryId);
+        _db.Logs.Save(key, new PracticeState(120, Completed: true));
+        _db.Logs.Save(new PracticeKey(ThisWeek.AddDays(6), subcategoryId), new PracticeState(45, Completed: false));
+        Save("Block A", seed: 3);
+
+        _db.Weeks.Load(_db.Weeks.ListSaved().Single().Id, ThisWeek, keepTime: true);
+
+        Assert.Equal("Block A", _db.Weeks.LoadLocked(ThisWeek)!.Name);
+        var logs = _db.Logs.Load(ThisWeek, ThisWeek.AddDays(6));
+        Assert.Equal((2, new PracticeState(120, true)), (logs.Count, logs[key]));
+    }
 }

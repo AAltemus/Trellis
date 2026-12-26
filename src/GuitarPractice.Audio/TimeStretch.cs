@@ -39,7 +39,7 @@ public static class TimeStretch
         for (var i = 0; i < n; i++) window[i] = (float)(0.5 - 0.5 * Math.Cos(2 * Math.PI * i / n)); // periodic Hann: sums to 1 at 50 %
 
         var coarse = Decimate(input);
-        var output = new float[outLength + n];
+        var output = new float[outLength]; // every frame ends inside it: frames × hop + hop <= outLength
         var previous = 0;
         var frames = (outLength - n) / hop + 1;
         var k = 0;
@@ -70,7 +70,7 @@ public static class TimeStretch
             output[lastOut + i] = lastIn + i < input.Length ? input[lastIn + i] : 0f;
 
         progress?.Invoke(1);
-        return new AudioTake(output[..outLength], rate);
+        return new AudioTake(output, rate);
     }
 
     /// <summary>

@@ -23,6 +23,13 @@ public sealed class ProgressStore(IDbContextFactory<PracticeDbContext> contextFa
             .SingleOrDefault(e => e.Date == date && e.SubcategoryId == subcategoryId);
     }
 
+    /// <summary>The day's log the way the forms show it (<see cref="DayLog.Empty"/> when nothing is stored).</summary>
+    public DayLog GetLog(DateOnly date, int subcategoryId)
+    {
+        var entry = Get(date, subcategoryId);
+        return DayLog.Of(entry?.Exercises.Select(x => new ExerciseLog(x.Name, x.Bpm, x.NoteValue, x.RemovedRun)), entry?.Rating, entry?.Notes);
+    }
+
     /// <summary>
     /// Replaces the day's entry. Exercise lines are cleaned: names trimmed and capped at
     /// <see cref="ProgressExercise.MaxNameLength"/>, out-of-range BPMs dropped (1–400), lines with neither a name nor a

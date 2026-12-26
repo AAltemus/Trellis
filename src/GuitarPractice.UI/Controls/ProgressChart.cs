@@ -139,6 +139,9 @@ public sealed class ProgressChart : Control
     /// <summary>Below this width (a narrow window) the end-of-line labels are left out so the plot keeps the width.</summary>
     public const double EndLabelMinWidth = 520;
 
+    /// <summary>Distance between two end-of-line labels: one line of their text.</summary>
+    public const double EndLabelGap = 14;
+
     private static readonly IBrush MeasureBrush = Brushes.Black;
 
     private (int Series, int Point) _hover = (-1, -1);
@@ -235,18 +238,22 @@ public sealed class ProgressChart : Control
 
     private double XFor(Rect plot, DateOnly date) => plot.X + (date.DayNumber - From.DayNumber + 0.5) * (plot.Width / Days);
 
-    /// <summary>Axis range snapped to a "nice" tick step (1, 2, 2.5 or 5 × 10ⁿ), aiming for about 4 intervals.</summary>
+    /// <summary>
+    /// Axis range snapped to a "nice" tick step (1, 2, 2.5 or 5 × 10ⁿ), aiming for about 4 intervals. Steps are whole
+    /// numbers, like the labels; tempos less than 4 BPM apart get a 10 BPM range around them.
+    /// </summary>
     private (double Min, double Max, double Step) YRange(IEnumerable<double> data)
     {
         var values = data.ToList();
         if (ReferenceValue is double r && Kind == ChartKind.Line) values.Add(r);
         var max = values.Count > 0 ? values.Max() : 1;
         var min = Kind == ChartKind.Bars ? 0 : values.Count > 0 ? values.Min() : 0;
-        if (max - min < 1) max = min + 1;
+        if (Kind == ChartKind.Bars) max = Math.Max(max, 1);
+        else if (max - min < 4) (min, max) = ((min + max) / 2 - 5, (min + max) / 2 + 5);
 
         var raw = (max - min) / 4;
-        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(raw)));
-        var step = new[] { 1, 2, 2.5, 5, 10 }.Select(m => m * magnitude).First(s => s >= raw);
+        var magnitude = Math.Max(1, Math.Pow(10, Math.Floor(Math.Log10(raw))));
+        var step = new[] { 1, 2, 2.5, 5, 10 }.Select(m => m * magnitude).First(s => s >= raw && double.IsInteger(s));
         var lo = Kind == ChartKind.Bars ? 0 : Math.Max(0, Math.Floor(min / step) * step);
         var hi = Math.Ceiling(max / step) * step;
         if (hi <= max) hi += step; // headroom so the top mark and the reference label don't touch the edge
@@ -401,13 +408,7 @@ public sealed class ProgressChart : Control
             .Select(s => (Series: s, Y: y(s.Points[^1].Value), Text: Fit(s.Label, LabelWidth - 22, ink)))
             .OrderBy(l => l.Y)
             .ToList();
-        const double gap = 14;
-        var placed = new List<double>();
-        foreach (var l in labels)
-        {
-            var at = Math.Max(l.Y, placed.Count > 0 ? placed[^1] + gap : double.MinValue);
-            placed.Add(Math.Min(at, plot.Bottom));
-        }
+        var placed = SpreadLabels([.. labels.Select(l => l.Y)], plot.Bottom);
         for (var i = 0; i < labels.Count; i++)
         {
             var x = plot.Right + 8;
@@ -415,6 +416,20 @@ public sealed class ProgressChart : Control
                 new SolidColorBrush(ChartPalette.Series(labels[i].Series.Slot, dark)), null, 3.5);
             context.DrawText(labels[i].Text, new Point(x + 12, placed[i] - labels[i].Text.Height / 2));
         }
+    }
+
+    /// <summary>
+    /// Label centres for lines ending at <paramref name="ends"/> (top to bottom), at least <see cref="EndLabelGap"/> apart:
+    /// crowded labels move down, or up when there's no room above <paramref name="bottom"/>.
+    /// </summary>
+    public static IReadOnlyList<double> SpreadLabels(IReadOnlyList<double> ends, double bottom)
+    {
+        ArgumentNullException.ThrowIfNull(ends);
+        var placed = ends.ToArray();
+        for (var i = 1; i < placed.Length; i++) placed[i] = Math.Max(placed[i], placed[i - 1] + EndLabelGap);
+        for (var i = placed.Length - 1; i >= 0; i--)
+            placed[i] = Math.Min(placed[i], i == placed.Length - 1 ? bottom : placed[i + 1] - EndLabelGap);
+        return placed;
     }
 
     /// <summary>The label, shortened with "…" until it fits <paramref name="maxWidth"/> (measured, not counted).</summary>

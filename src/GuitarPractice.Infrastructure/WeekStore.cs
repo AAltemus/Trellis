@@ -107,17 +107,17 @@ public sealed class WeekStore(IDbContextFactory<PracticeDbContext> contextFactor
     /// <summary>
     /// Copies a saved week onto an unlocked <paramref name="weekStart"/> and locks it there. A locked week is never
     /// overwritten: unlock it first (user requirement, 2026-10-16). The week starts fresh: practice logs on its seven
-    /// dates are deleted.
+    /// dates are deleted, unless <paramref name="keepTime"/> (the board asks when there is any).
     /// </summary>
     /// <exception cref="InvalidOperationException">The target week is locked.</exception>
-    public void Load(int savedWeekId, DateOnly weekStart)
+    public void Load(int savedWeekId, DateOnly weekStart, bool keepTime = false)
     {
         using var db = contextFactory.CreateDbContext();
         if (db.WeeklyPlans.Any(p => !p.IsTemplate && p.WeekStart == weekStart))
             throw new InvalidOperationException($"The week of {weekStart:MMM d} is locked. Unlock it before loading a saved week into it.");
         var saved = WithDays(db.WeeklyPlans.AsNoTracking()).Single(p => p.Id == savedWeekId && p.IsTemplate);
         var weekEnd = weekStart.AddDays(6);
-        db.PracticeLogs.RemoveRange(db.PracticeLogs.Where(l => l.Date >= weekStart && l.Date <= weekEnd));
+        if (!keepTime) db.PracticeLogs.RemoveRange(db.PracticeLogs.Where(l => l.Date >= weekStart && l.Date <= weekEnd));
         db.WeeklyPlans.Add(saved.CloneTo(weekStart, isTemplate: false, saved.Name, clock.GetUtcNow()));
         db.SaveChanges();
     }
