@@ -74,52 +74,10 @@ public class PracticeTempoTests
     }
 
     [Fact]
-    public void Reached_tempo_updates_the_same_exercise_line()
-    {
-        var (lines, index) = PracticeTempo.RecordReached(
-            [Ex("Scale", 100, NoteValue.Eighths), Ex("Trills", 140)], " TRILLS", NoteValue.Sixteenths, 152);
-
-        Assert.Equal(1, index);
-        Assert.Equal([Ex("Scale", 100, NoteValue.Eighths), Ex("Trills", 152)], lines);
-    }
-
-    [Fact]
-    public void Same_name_other_note_value_is_not_the_same_line()
-    {
-        var (lines, index) = PracticeTempo.RecordReached([Ex("Trills", 140)], "Trills", NoteValue.Eighths, 200);
-
-        Assert.Equal(1, index);
-        Assert.Equal([Ex("Trills", 140), Ex("Trills", 200, NoteValue.Eighths)], lines);
-    }
-
-    [Fact]
-    public void Reached_tempo_fills_the_first_empty_line_before_adding_one()
-    {
-        var (lines, index) = PracticeTempo.RecordReached([Ex("Scale", 100), Ex(" ", null, null)], "Sweeps", NoteValue.Triplets, 96);
-
-        Assert.Equal(1, index);
-        Assert.Equal([Ex("Scale", 100), Ex("Sweeps", 96, NoteValue.Triplets)], lines);
-    }
-
-    [Fact]
-    public void A_block_without_an_exercise_writes_an_unnamed_line()
-    {
-        var (lines, index) = PracticeTempo.RecordReached([], null, null, 88);
-
-        Assert.Equal(0, index);
-        Assert.Equal([Ex("", 88, null)], lines);
-    }
-
-    [Fact]
-    public void Removed_lines_are_never_picked_or_written_to()
+    public void Removed_lines_are_never_picked()
     {
         ExerciseLog[] lines = [Ex("Trills", 140) with { RemovedRun = 1 }, Ex("Scale", 100, NoteValue.Eighths)];
 
         Assert.Equal("Scale", PracticeTempo.Plan(History(), lines, 60, 160).ExerciseName);
-
-        var (written, index) = PracticeTempo.RecordReached(lines, "Trills", NoteValue.Sixteenths, 152);
-        Assert.Equal(2, index);                                       // a new current line, not the removed one
-        Assert.Equal(140, written[0].Bpm);
-        Assert.Equal(Ex("Trills", 152), written[2]);
     }
 }

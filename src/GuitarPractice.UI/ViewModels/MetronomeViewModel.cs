@@ -24,14 +24,13 @@ public sealed record OutputDeviceOption(AudioDeviceInfo? Device, string Label)
 public sealed record MetronomeOutputSettings(string? DeviceName = null, int Driver = -1);
 
 /// <summary>
-/// "Practice with metronome": the practice item the metronome is playing for. <see cref="Reached"/> gets the tempo heard
-/// last when playback stops and returns a line for the metronome window ("152 BPM → in the log").
+/// "Practice with metronome": the practice item the metronome is playing for. The metronome never writes to its log.
 /// With Settings → Metronome → "Remember the metronome for each exercise" on, <see cref="Recall"/> gives the settings last
 /// used with the item (null = none yet: the start tempo, note value and target apply as without it) and
 /// <see cref="Remember"/> keeps them; both null when it's off.
 /// <see cref="ShowTarget"/> false (warmups): no "Target … BPM" line; the trainer's target is still set.
 /// </summary>
-public sealed record MetronomeLink(string Title, int? StartBpm, int? TargetBpm, Subdivision? Subdivision, Func<int, string> Reached,
+public sealed record MetronomeLink(string Title, int? StartBpm, int? TargetBpm, Subdivision? Subdivision,
     Func<MetronomeSettings?>? Recall = null, Action<MetronomeSettings>? Remember = null, bool ShowTarget = true);
 
 /// <summary>
@@ -281,7 +280,7 @@ public sealed partial class MetronomeViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsLinked))]
     private string? _linkTitle;
 
-    /// <summary>What happened to the last tempo reached ("152 BPM → in the log").</summary>
+    /// <summary>The item's target or the restored-settings note; after Stop, the tempo reached ("Reached 152 BPM").</summary>
     [ObservableProperty]
     private string? _linkStatus;
 
@@ -372,20 +371,11 @@ public sealed partial class MetronomeViewModel : ObservableObject, IDisposable
         LinkStatus = null;
     }
 
+    /// <summary>Shows the tempo heard last; it isn't logged (it used to overwrite what was typed there).</summary>
     private void ReportReached()
     {
         if (_link is null || CurrentBpm <= 0) return; // nothing heard yet
-        var bpm = (int)Math.Round(CurrentBpm);
-        try
-        {
-            LinkStatus = _link.Reached(bpm);
-        }
-#pragma warning disable CA1031 // Logging the tempo must never break the metronome.
-        catch (Exception ex)
-        {
-            LinkStatus = $"Reached {bpm} BPM (couldn't add it to the log: {ex.Message})";
-        }
-#pragma warning restore CA1031
+        LinkStatus = $"Reached {(int)Math.Round(CurrentBpm)} BPM";
     }
 
     // ---- Commands ----

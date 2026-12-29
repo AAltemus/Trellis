@@ -101,8 +101,8 @@ scrolled so today is in view.
 - **♩ Metronome** (Tools → Practice with metronome, Ctrl+Shift+M): opens the metronome for the selected item and starts
   it. It picks the exercise (the first named line in the log, else the one you logged last), starts at the tempo typed
   on that line or your latest logged tempo for it (else the block's start BPM), uses its note value as the subdivision
-  and its target (own, else the block's) as the tempo trainer's target. On Stop the tempo reached is written into the
-  log strip (same exercise line, else a new one); press Save log to keep it.
+  and its target (own, else the block's) as the tempo trainer's target. It never changes your log: type
+  the tempo you reached there yourself.
 - **🎙 Record** (Ctrl+Shift+R): opens the Recorder for the selected item; new takes are attached to it, that day and
   the first exercise in the log, and show up in Progress for that day. The button counts the day's takes.
 - Items left out of progress tracking (Progress → What's tracked) show a one-line note instead of the log.
