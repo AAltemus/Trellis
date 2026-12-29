@@ -77,13 +77,13 @@ public sealed partial class MainWindowViewModel
     }
 
     private DayLog _logStored = DayLog.Empty; // the day's log as it is in the database
-    private DayLog _logShown = DayLog.Empty;  // what the app put in the strip: that, or with a tempo the metronome added
+    private DayLog _logShown = DayLog.Empty;  // what the app put in the strip
 
     private DayLog LogTyped => DayLog.Of(LogExercises.ToLogs(), LogRating?.Value, LogNotes);
 
     /// <summary>
     /// Saves what the user typed in the strip before it goes away: another item, the end of the timer, another week,
-    /// closing (on phones: leaving the app). Only what was typed counts: a tempo from the metronome alone still needs Save log.
+    /// closing (on phones: leaving the app). Nothing typed: nothing is written.
     /// </summary>
     public void SaveTypedLog()
     {
@@ -222,7 +222,7 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>
     /// Opens the metronome for the selected item (see <see cref="PracticeTempo.Plan"/> for the exercise and tempos) and
-    /// starts it. When it stops, the tempo reached goes into this item's log strip (not saved: Save log keeps it).
+    /// starts it. It only reads the log: what you logged is never changed by the metronome.
     /// With Settings → Metronome → "Remember the metronome for each exercise" on, the metronome is set the way it was last
     /// used with this item (<see cref="MetronomeMemory"/>) and keeps what you change for it. Warmups show no target line.
     /// </summary>
@@ -239,11 +239,9 @@ public sealed partial class MainWindowViewModel
         var title = entry.Name;
         if (plan.ExerciseName is { } name) title += $" · {name}";
         if (plan.NoteValue is { } value) title += $" · {ProgressStats.NoteValueName(value)}";
-        var key = entry.Key;
         var memory = new MetronomeMemory(_settingsStore);
         var remembers = memory.Enabled;
         _tools.ShowMetronome(new MetronomeLink(title, plan.StartBpm, plan.TargetBpm, (Subdivision?)plan.NoteValue,
-            bpm => OnMetronomeReached(key, entry.Name, plan, bpm),
             Recall: remembers ? () => memory.For(id) : null,
             Remember: remembers ? settings => memory.Remember(id, settings) : null,
             ShowTarget: !entry.IsPinned));
@@ -284,21 +282,5 @@ public sealed partial class MainWindowViewModel
     {
         if (Current is not { } entry) return;
         _tools.ShowMidiPlayer(new MidiPlayerLink(entry.Key.SubcategoryId, entry.Name));
-    }
-
-    private string OnMetronomeReached(Infrastructure.PracticeKey key, string itemName, TempoPlan plan, int bpm)
-    {
-        if (!IsProgressTracked && _logKey == key)
-            return $"Reached {bpm} BPM (progress isn't tracked for {itemName})";
-        if (_logKey != key)
-            return $"Reached {bpm} BPM: not added (select {itemName} on {key.Date:ddd} in the week to log it)";
-
-        var (lines, _) = PracticeTempo.RecordReached(LogExercises.ToLogs(), plan.ExerciseName, plan.NoteValue, bpm);
-        var isTyped = !LogTyped.Same(_logShown);
-        LogExercises.Load(lines);
-        if (!isTyped) _logShown = LogTyped; // the metronome's own line isn't something the user typed
-        IsLogExpanded = true;
-        LogStatus = $"Metronome: {bpm} BPM added; Save log to keep it";
-        return $"Reached {bpm} BPM → in the log for {key.Date:ddd} (Save log there to keep it)";
     }
 }

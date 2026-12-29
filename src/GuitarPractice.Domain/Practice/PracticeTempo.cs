@@ -6,7 +6,7 @@ namespace GuitarPractice.Domain.Practice;
 /// </summary>
 public sealed record TempoPlan(string? ExerciseName, NoteValue? NoteValue, int? StartBpm, int? TargetBpm);
 
-/// <summary>Links the metronome to the selected practice item: where to start, and writing the tempo reached back.</summary>
+/// <summary>Links the metronome to the selected practice item: which exercise, where to start and what to aim for.</summary>
 public static class PracticeTempo
 {
     /// <summary>
@@ -38,34 +38,5 @@ public static class PracticeTempo
         var target = known?.TargetBpm ?? blockTargetBpm;
         if (target is int t && start is int s && t <= s) target = null;
         return new TempoPlan(string.IsNullOrEmpty(name) ? null : name, noteValue, start, target);
-    }
-
-    /// <summary>
-    /// Writes the tempo reached into the log lines: the line for the same exercise (name + note value) gets it; else the
-    /// first empty line is filled in; else a line is added. Returns the new lines and the index of the one written.
-    /// </summary>
-    public static (IReadOnlyList<ExerciseLog> Lines, int Index) RecordReached(
-        IReadOnlyList<ExerciseLog> lines, string? exerciseName, NoteValue? noteValue, int bpm)
-    {
-        ArgumentNullException.ThrowIfNull(lines);
-        var result = lines.ToList();
-        var written = new ExerciseLog(exerciseName?.Trim() ?? "", bpm, noteValue);
-        var key = ProgressStats.ExerciseKey(exerciseName, noteValue);
-
-        var index = result.FindIndex(l => l.RemovedRun is null && ProgressStats.ExerciseKey(l.Name, l.NoteValue) == key); // never into a removed run
-        if (index >= 0)
-        {
-            result[index] = result[index] with { Bpm = bpm };
-            return (result, index);
-        }
-
-        index = result.FindIndex(l => l.RemovedRun is null && string.IsNullOrWhiteSpace(l.Name) && l.Bpm is null);
-        if (index >= 0) result[index] = written;
-        else
-        {
-            result.Add(written);
-            index = result.Count - 1;
-        }
-        return (result, index);
     }
 }
